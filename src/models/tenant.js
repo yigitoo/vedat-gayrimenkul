@@ -14,6 +14,8 @@ const tenantSchema = new Schema({
   deposit: { type: Number, default: 0, min: 0 },
   // Depozito takibi: alınan tutar (kısmi olabilir) ve arşivde iade tarihi.
   depositReceived: { type: Number, default: 0, min: 0 },
+  // Depozito bekleniyor mu? İşaretlenmemiş kiracı "depozitosuz" sayılır.
+  depositExpected: { type: Boolean, default: false },
   depositReturnedAt: { type: Date, default: null },
   increaseRate: { type: Number, default: 0, min: 0, max: 200 },
   notes: { type: String, default: '', trim: true },

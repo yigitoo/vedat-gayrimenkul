@@ -197,7 +197,8 @@ async function rangeReport(monthCount, { startDate, endDate } = {}) {
       rate: totals.expected ? Math.min(Math.round((totals.received / totals.expected) * 100), 100) : 0,
       averageMonthly: series.length ? Math.round(totals.received / series.length) : 0,
       bestMonth: best ? { label: best.label, received: best.received } : null,
-      deposits: tenants.reduce((sum, tenant) => sum + (tenant.deposit || 0), 0),
+      // Elde tutulan depozito (Depozito sayfasında alınan olarak işaretlenen).
+      deposits: tenants.reduce((sum, tenant) => sum + (tenant.depositReceived || 0), 0),
       annualProjection: tenants.reduce((sum, tenant) => sum + tenant.rentAmount, 0) * 12,
     },
   };

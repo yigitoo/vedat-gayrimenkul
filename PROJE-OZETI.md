@@ -41,7 +41,7 @@ Menü grupları: **Genel, Kira, İşletme, Planlama** + Ayarlar. Adres: `?ekran=
 | Aidat | `aidat` | Aidat kalemleri × 12 ay |
 | Otobüs | `otobus` | Hat defteri: günlük hasılat, mazot, yövmiye |
 | Gider notları | `gidernotlari` | Bağımsız harcamalar |
-| **Depozito** | `depozito` | Kiracı başına depozito: Alındı / Alınmadı / kısmi tutar; arşivde iade |
+| **Depozito** | `depozito` | Kiracı başına depozito: Alındı / Alınmadı / kısmi tutar / Depozitosuz (işaretlenmemiş); arşivde iade |
 | Yapılacaklar | `yapilacaklar` | Takvime not, geri sayım |
 | Raporlar | `raporlar` | Aylık/yıllık rapor, PDF/Excel, **Vergi özeti** (kira geliri beyanı) |
 | Akış | `akis` | Son kayıtlar, bildirim geçmişi |
@@ -51,7 +51,7 @@ Menü grupları: **Genel, Kira, İşletme, Planlama** + Ayarlar. Adres: `?ekran=
 `tenant` (kiracı, kira geçmişi `rentHistory`, ertelemeler, zam "şimdilik geç" kayıtları, arşiv/silme) ·
 `payment` (kiracı, ay, yıl, tutar, tarih, kaynak: web/telegram/system) ·
 `expense`, `recurrence` (düzenli gider/aidat), `ledgerEntry`, `bus`, `busDay`, `todo`,
-`notification`, `setting`, `loginOtp`, `cpiRate` (TÜFE oranları). Kiracıda depozito alanları: `deposit` (tutar), `depositReceived` (alınan), `depositReturnedAt` (iade).
+`notification`, `setting`, `loginOtp`, `cpiRate` (TÜFE oranları). Kiracıda depozito alanları: `deposit` (tutar), `depositReceived` (alınan), `depositExpected` (Alınmadı işareti), `depositReturnedAt` (iade).
 
 ### 1.5 API uçları (`/api/...`)
 `dashboard`, `payments` (`?scope=year`, `?scope=today`, toplu düzelt `bulk`), `tenants`, `rent-increases`,
@@ -65,8 +65,8 @@ Menü grupları: **Genel, Kira, İşletme, Planlama** + Ayarlar. Adres: `?ekran=
 - **TÜFE:** `src/services/cpi.js`; her sabah TCMB ve ersindogan.av.tr'den çekilir (her ayın 3'ünden sonra), Ayarlar'dan elle de girilebilir.
 - **Günlük tahsilat:** son günü bugün olanlar + eksik ödenenler + bugün eklenen kiracılar; altta gecikenler (geçen yıl dahil). Ay tam ödenince listeden düşer.
 - **Toplu düzelt:** seçilen ayların eski kayıtlarını silip tek tutarla yeniden yazar; istenirse kirayı "düzeltme" olarak günceller (sarı/eksik görünen aylar yeşile döner).
-- **Depozito:** tutar girilmemişse 1 aylık kira varsayılır. Durum alınan tutardan hesaplanır (0 → Alınmadı, tamamı → Alındı, arası → Kısmi). Kiracı arşivlenince Depozito'da Arşiv'e geçer, iade işaretlenir; silinen kiracı listeden çıkar.
-- **Vergi özeti (Raporlar):** konut kirası, nakit esası (ödeme tarihi o yıl). Brüt − istisna = vergiye tabi gelir; götürü gider %15 ile gerçek gider (istisnaya düşen pay indirilemez) karşılaştırılır. Bilinen istisnalar: 2023 21.000, 2024 33.000, 2025 47.000 TL; listede olmayan yıl için ekranda girilir. Bilgilendirme amaçlıdır.
+- **Depozito:** tutar girilmemişse 1 aylık kira varsayılır. Durum: tamamı → Alındı, kısmen → Kısmi, hiç alınmamış ve işaretli → Alınmadı, hiç işaretlenmemiş → Depozitosuz (gri, toplamlara girmez; depozitosuz oturanlar için bir şey yapmak gerekmez). Seçili düğmeye yeniden basmak işareti kaldırır. Özet'teki Depozito değeri elde tutulan (alınan) toplamdır. Kiracı arşivlenince Depozito'da Arşiv'e geçer, iade işaretlenir; silinen kiracı listeden çıkar.
+- **Vergi özeti (Raporlar):** konut kirası, nakit esası (ödeme tarihi o yıl). Brüt − istisna = vergiye tabi gelir; götürü gider %15 ile gerçek gider (istisnaya düşen pay indirilemez) karşılaştırılır. Bilinen istisnalar: 2023 21.000, 2024 33.000, 2025 47.000, 2026 58.000 TL; listede olmayan yıl için ekranda girilir. Bilgilendirme amaçlıdır.
 - **Saat dilimi:** sunucu UTC'de; API yönlendiricisi ve bot başında `TZ=Europe/Istanbul` ayarlanır (gece 00:00–03:00 kayması giderildi).
 
 ### 1.7 Zamanlanmış görevler (`vercel.json`)
@@ -119,9 +119,9 @@ Her madde: **istek → yapılan → PR**. Hepsi `master`'a birleştirildi.
 
 18. **Proje özeti metni** istendi → bu dosya. Depo herkese açık olduğu için kiracı adı ve tutarlar çıkarıldı. **PR #11**
 19. **Vergi özeti, gece saat farkı, takvimde günün toplamı, Özet'in yenilenmesi, Borsa'nın kaldırılıp yerine Depozito.** → Raporlar › Vergi özeti; `TZ=Europe/Istanbul`; seçili günün beklenen toplamı (ödendikçe düşer); yeni Özet düzeni; Borsa tamamen kaldırıldı (veritabanındaki eski kayıtlar pasif kalır), Depozito sayfası (Alındı/Alınmadı/kısmi, arşivde iade, Kiracılar ile bütünleşik). Güvenlik yamaları: Next.js 16.4.6, mongoose 9.13. (PR #11)
+20. **2026 istisnası ve depozitosuz kiracılar.** → 2026 konut kira istisnası 58.000 TL; Depozito'da işaretlenmemiş kiracı "Depozitosuz" (kırmızı değil, toplama girmez). (PR #12)
 
 ### Açık kalanlar / canlıda kontrol edilecekler
 - Kirası yanlış girilmiş kiracı için Toplu düzelt (doğru tutar, "düzelt" işaretli, son ay boş) → son aya dokununca zam penceresi.
 - Depoda eskimiş iki Dependabot PR'ı açık: **#1** (node-cron), **#2** (nodemailer). Projede zaten daha yeni sürümler var; kapatılabilir.
-- 2026 gelir yılı konut kira istisnası tutarı uygulamada kayıtlı değil; resmî tutar teyit edilip eklenmeli.
 - Kalan bağımlılık uyarısı: exceljs içindeki uuid (orta önem, kullanılmayan fonksiyon); düzeltmesi exceljs'i eski sürüme düşürmek olduğundan bırakıldı.

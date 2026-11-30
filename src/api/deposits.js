@@ -8,12 +8,16 @@ const { requireWebAuth } = require('../utils/webAuth');
 /* Depozito takibi. Kiracı kaydının üzerinde durur (ayrı koleksiyon yok):
    arşivlenen kiracı burada da arşive düşer, silinen kiracı listeden çıkar.
    Tutar girilmemişse bir aylık kira bedeli varsayılır.
-   GET liste · PATCH ?id { amount, received, returned } */
+   Durum: alınan ≥ tutar → full, 0 < alınan → partial, hiç alınmamış ve
+   "Alınmadı" işaretli → none, hiç işaretlenmemiş → free (depozitosuz;
+   toplamlara girmez).
+   GET liste · PATCH ?id { amount, received, expected, returned } */
 
 function serialize(tenant) {
   const amount = tenant.deposit > 0 ? tenant.deposit : tenant.rentAmount;
   const received = Math.max(Number(tenant.depositReceived) || 0, 0);
-  const status = received <= 0 ? 'none' : received >= amount ? 'full' : 'partial';
+  const expected = Boolean(tenant.depositExpected);
+  const status = received >= amount ? 'full' : received > 0 ? 'partial' : expected ? 'none' : 'free';
   return {
     id: tenant._id.toString(),
     name: tenant.name,
@@ -22,6 +26,7 @@ function serialize(tenant) {
     amount,
     amountIsDefault: !(tenant.deposit > 0),
     received,
+    expected,
     remaining: Math.max(amount - received, 0),
     status,
     isActive: tenant.isActive,
@@ -72,6 +77,9 @@ module.exports = async (req, res) => {
     }
     if (body.received !== undefined) {
       tenant.depositReceived = parseAmount(body.received, 'Alınan tutar');
+    }
+    if (body.expected !== undefined) {
+      tenant.depositExpected = Boolean(body.expected);
     }
     if (body.returned !== undefined) {
       tenant.depositReturnedAt = body.returned ? new Date() : null;

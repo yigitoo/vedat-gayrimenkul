@@ -212,7 +212,7 @@ Safe area: alt öğelerde `env(safe-area-inset-bottom)`, telefonda yan boşluk `
 
 ### Özet, Depozito, Vergi özeti (§55–57)
 - **Özet** (`OverviewView`, §57): üstte karşılama + dönem tahsilatı (büyük rakam `clamp(34px, 5.5vw, 52px)`, ilerleme çubuğu) ve üç kısa değer (açık bakiye, net gelir, depozito); altında dört durum kartı (Ödendi/Eksik/Geciken/Yaklaşan: ikon + sayı + tutar, dokununca Ödemeler); iki sütunda bekleyen kiralar ile gündem + son ödemeler. 1080 px altında tek sütun, telefonda durum kartları 2×2.
-- **Depozito** (`app/components/Deposits.js`, §55): satırın sol kenarı durum renginde (alındı `--ok`, kısmi `--warn`, alınmadı `--bad`); durum her zaman ikon + metinle (`.pill`). Alındı/Alınmadı iki parçalı düğme, yanında kısmi tutar kutusu. Arşiv bölümünde iade durumu.
+- **Depozito** (`app/components/Deposits.js`, §55): satırın sol kenarı durum renginde (alındı `--ok`, kısmi `--warn`, alınmadı `--bad`, depozitosuz `--calm`); işaretlenmemiş kiracı depozitosuz sayılır, toplama girmez; seçili düğmeye yeniden basmak işareti kaldırır; durum her zaman ikon + metinle (`.pill`). Alındı/Alınmadı iki parçalı düğme, yanında kısmi tutar kutusu. Arşiv bölümünde iade durumu.
 - **Vergi özeti** (`app/components/TaxSummary.js`, §56): üç kart (istisna, götürü gider, gerçek gider); daha düşük matrahlı kart `--ok` çerçeve ve "önerilen" etiketi alır.
 
 ## 6. Hareket
