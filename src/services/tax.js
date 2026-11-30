@@ -10,8 +10,24 @@ const { categoryLabel } = require('../utils/categories');
    yıl için null döner; ekran kullanıcıdan teyit ister. */
 const EXEMPTIONS = { 2023: 21000, 2024: 33000, 2025: 47000, 2026: 58000 };
 const LUMP_RATE = 0.15;
+/* Gelir vergisi tarifesi (GVK 103, ücret dışı gelirler), gelir yılına göre.
+   Her satır [dilimin üst sınırı, oran]; son dilimin sınırı null (sınırsız).
+   Kira geliri o yılın tarifesiyle vergilendirilir (beyan ertesi yıl Mart). */
+const TARIFFS = {
+  2023: [[70000, 0.15], [150000, 0.2], [370000, 0.27], [1900000, 0.35], [null, 0.4]],
+  2024: [[110000, 0.15], [230000, 0.2], [580000, 0.27], [3000000, 0.35], [null, 0.4]],
+  2025: [[158000, 0.15], [330000, 0.2], [800000, 0.27], [4300000, 0.35], [null, 0.4]],
+  2026: [[190000, 0.15], [400000, 0.2], [1000000, 0.27], [5300000, 0.35], [null, 0.4]],
+};
 // Gerçek gider yönteminde varsayılan olarak indirilen kalemler (değiştirilebilir).
 const DEFAULT_DEDUCTIBLE = ['tamir', 'vergi', 'sigorta', 'komisyon'];
+
+// Yılın tarifesi; bilinmiyorsa en yakın önceki yılınki (ekran uyarır).
+function tariffFor(year) {
+  const years = Object.keys(TARIFFS).map(Number).sort((a, b) => a - b);
+  const tariffYear = TARIFFS[year] ? year : years.filter((y) => y <= year).pop() ?? years[0];
+  return { tariff: TARIFFS[tariffYear], tariffYear, tariffKnown: tariffYear === year };
+}
 
 function yearRange(year) {
   // Türkiye saatiyle yıl başı/sonu (UTC+3).
@@ -66,9 +82,10 @@ async function taxReport(year) {
       .sort((a, b) => b.total - a.total),
     exemption: EXEMPTIONS[year] ?? null,
     knownExemptions: EXEMPTIONS,
+    ...tariffFor(year),
     lumpRate: LUMP_RATE,
     defaultDeductible: DEFAULT_DEDUCTIBLE,
   };
 }
 
-module.exports = { taxReport, EXEMPTIONS, LUMP_RATE };
+module.exports = { taxReport, EXEMPTIONS, LUMP_RATE, TARIFFS };

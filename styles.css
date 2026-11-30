@@ -4476,6 +4476,35 @@ body, .rail, .topbar, .tile, .panel, .row, .btn, .rail-link, .tab {
 .tax-tenants strong.num { color: var(--text); }
 .tax-tenant-name { display: grid; min-width: 0; }
 .tax-tenant-name small { color: var(--text-3); font-size: var(--fs-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tax-hero-due { display: grid; gap: var(--a-1); justify-items: start; }
+.tax-hero-due > strong { font-size: clamp(24px, 3.4vw, 34px); font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; }
+.tax-due-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--a-3); }
+.tax-due-head h2 { display: inline-flex; align-items: center; gap: var(--a-2); }
+.tax-due-head h2 svg { width: 16px; height: 16px; color: var(--accent); }
+.tax-method { display: inline-flex; padding: 3px; gap: 3px; border-radius: var(--r-2); background: var(--solid-2); border: 1px solid var(--line); }
+.tax-method-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 var(--a-3); border: 0; border-radius: var(--r-1); background: transparent; color: var(--text-2); font: inherit; font-size: var(--fs-sm); font-weight: 600; cursor: pointer; }
+.tax-method-btn small { font-size: var(--fs-xs); color: var(--ok); font-weight: 600; }
+.tax-method-btn.is-on { background: var(--accent); color: #fff; }
+.tax-method-btn.is-on small { color: inherit; opacity: 0.85; }
+.tax-due-body { display: grid; grid-template-columns: minmax(220px, 0.8fr) minmax(0, 1.2fr); gap: var(--a-5); align-items: start; }
+.tax-due-total { display: grid; gap: var(--a-1); }
+.tax-due-total > strong { font-size: clamp(28px, 4vw, 40px); font-weight: 700; letter-spacing: -0.03em; line-height: 1.05; }
+.tax-due-total > span { font-size: var(--fs-sm); color: var(--text-2); }
+.tax-installments { list-style: none; margin: var(--a-3) 0 0; padding: 0; display: grid; gap: var(--a-1); }
+.tax-installments li { display: flex; justify-content: space-between; gap: var(--a-3); padding: var(--a-2) var(--a-3); border-radius: var(--r-2); background: var(--accent-soft); font-size: var(--fs-sm); }
+.tax-installments li.is-soft { background: transparent; border: 1px dashed var(--line); color: var(--text-2); }
+.tax-brackets { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
+.tax-brackets th, .tax-brackets td { padding: var(--a-2) var(--a-2); text-align: right; border-bottom: 1px solid var(--line); }
+.tax-brackets th:first-child, .tax-brackets td:first-child { text-align: left; }
+.tax-brackets thead th { font-size: var(--fs-xs); color: var(--text-3); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+.tax-brackets tfoot th, .tax-brackets tfoot td { border-bottom: 0; font-weight: 700; }
+.tax-brackets tfoot th { text-align: left; }
+@media (max-width: 1080px) { .tax-due-body { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 720px) {
+  .tax-brackets .col-amount { display: none; }
+  .tax-method { width: 100%; }
+  .tax-method-btn { flex: 1 1 0; justify-content: center; min-height: 44px; }
+}
 .tax-note { display: flex; gap: var(--a-2); margin: 0; font-size: var(--fs-xs); color: var(--text-3); }
 .tax-note svg { width: 14px; height: 14px; flex: none; margin-top: 2px; color: var(--warn); }
 @media (max-width: 1080px) { .tax-grid { grid-template-columns: minmax(0, 1fr); } }

@@ -1,14 +1,18 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CaretLeft, CaretRight, CheckCircle, Info, Receipt, Scales, WarningCircle } from "@phosphor-icons/react";
+import { Bank, CaretLeft, CaretRight, CheckCircle, Info, Receipt, Scales, WarningCircle } from "@phosphor-icons/react";
 import { apiRequest, formatCurrency, isPrivate, parseMoney } from "../lib/client";
+import { incomeTax } from "../lib/tax";
 
 /* Kira geliri vergi özeti (konut, nakit esası). Yıl içinde tahsil edilen
    kira → istisna düşülür → götürü gider (%15) ile gerçek gider karşılaştırılır.
    Gerçek giderde istisnaya düşen pay indirilemez (gider × vergiye tabi kısım
    / brüt). Hesap bilgilendirme amaçlıdır; beyan öncesi mali müşavire teyit
-   ettirilmelidir. İşyeri kirası (stopajlı) bu hesaba girmez. */
+   ettirilmelidir. İşyeri kirası (stopajlı) bu hesaba girmez.
+   "Devlete ödenecek vergi" bölümü seçilen yöntemin matrahına o yılın gelir
+   vergisi tarifesini uygular; vergi Mart ve Temmuz'da iki eşit taksitte
+   ödenir. Başka gelir (ücret vb.) varsa matrah birleşir, vergi artar. */
 
 function pct(value) {
   return "%" + new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 1 }).format(value);
@@ -22,6 +26,7 @@ export default function TaxSummary({ token, onFlash }) {
   const [busy, setBusy] = useState(false);
   const [exemptionInput, setExemptionInput] = useState("");
   const [deductible, setDeductible] = useState(null);
+  const [method, setMethod] = useState(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -45,6 +50,8 @@ export default function TaxSummary({ token, onFlash }) {
       cancelled = true;
     };
   }, [year, token, onFlash]);
+
+  useEffect(() => setMethod(null), [year]);
 
   const header = (
     <div className="view-bar">
@@ -84,6 +91,14 @@ export default function TaxSummary({ token, onFlash }) {
   const saving = Math.abs(lumpBase - realBase);
   const exemptionUnknown = data.exemption === null || data.exemption === undefined;
 
+  // Devlete ödenecek vergi: seçilen (yoksa daha düşük matrahlı) yöntem.
+  const chosen = method || better;
+  const base = noFiling ? 0 : chosen === "real" ? realBase : lumpBase;
+  const due = incomeTax(base, data.tariff);
+  const effective = gross > 0 ? (due.total / gross) * 100 : 0;
+  const installment = Math.round((due.total / 2) * 100) / 100;
+  const fmtLimit = (value) => new Intl.NumberFormat("tr-TR").format(value);
+
   function toggle(category) {
     setDeductible((current) => {
       const next = new Set(current);
@@ -106,11 +121,15 @@ export default function TaxSummary({ token, onFlash }) {
         {noFiling ? (
           <p className="tax-verdict is-ok"><CheckCircle weight="fill" />Gelir istisna tutarının altında: yalnız konut kirası varsa beyan gerekmez.</p>
         ) : gross > 0 ? (
-          <p className="tax-verdict">
-            <Scales weight="fill" />
-            Daha düşük matrah: <strong>{better === "real" ? "Gerçek gider" : "Götürü gider"}</strong>
-            {!isPrivate() && saving > 0 ? <> · fark {formatCurrency(saving)}</> : null}
-          </p>
+          <div className="tax-hero-due">
+            <span className="eyebrow">Devlete ödenecek vergi</span>
+            <strong className="num">{formatCurrency(due.total)}</strong>
+            <p className="tax-verdict">
+              <Scales weight="fill" />
+              Daha düşük matrah: <strong>{better === "real" ? "Gerçek gider" : "Götürü gider"}</strong>
+              {!isPrivate() && saving > 0 ? <> · fark {formatCurrency(saving)}</> : null}
+            </p>
+          </div>
         ) : (
           <p className="tax-verdict"><Info weight="fill" />Bu yıl için tahsil edilmiş kira yok.</p>
         )}
@@ -176,6 +195,77 @@ export default function TaxSummary({ token, onFlash }) {
           <p className="field-hint">Giderin istisnaya düşen kısmı indirilemez. Belgeler saklanmalı.</p>
         </section>
       </div>
+
+      <section className="tax-card tax-due glass" aria-labelledby="tax-due">
+        <div className="tax-due-head">
+          <h2 id="tax-due" className="eyebrow"><Bank weight="fill" />4 · Devlete ödenecek vergi</h2>
+          {noFiling || gross <= 0 ? null : (
+            <div className="tax-method" role="radiogroup" aria-label="Gider yöntemi">
+              {[["lump", "Götürü gider"], ["real", "Gerçek gider"]].map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  role="radio"
+                  aria-checked={chosen === key}
+                  className={"tax-method-btn" + (chosen === key ? " is-on" : "")}
+                  onClick={() => setMethod(key)}
+                >
+                  {label}
+                  {better === key ? <small>önerilen</small> : null}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {noFiling || gross <= 0 ? (
+          <p className="tax-verdict is-ok">
+            <CheckCircle weight="fill" />
+            {gross > 0 ? "Gelir istisnanın altında: ödenecek vergi yok." : "Bu yıl tahsil edilmiş kira yok: ödenecek vergi yok."}
+          </p>
+        ) : (
+          <div className="tax-due-body">
+            <div className="tax-due-total">
+              <strong className="num">{formatCurrency(due.total)}</strong>
+              <span>
+                Matrah {formatCurrency(base)} · brüt gelire oranı {pct(effective)}
+              </span>
+              <ul className="tax-installments">
+                <li><span>1. taksit · Mart {year + 1}</span><strong className="num">{formatCurrency(installment)}</strong></li>
+                <li><span>2. taksit · Temmuz {year + 1}</span><strong className="num">{formatCurrency(due.total - installment)}</strong></li>
+                {year === thisYear ? (
+                  <li className="is-soft"><span>Her ay kenara ayır</span><strong className="num">{formatCurrency(Math.ceil(due.total / 12))}</strong></li>
+                ) : null}
+              </ul>
+            </div>
+            <table className="tax-brackets">
+              <caption className="sr-only">{year} gelir vergisi dilimleri</caption>
+              <thead>
+                <tr><th scope="col">Dilim</th><th scope="col">Oran</th><th scope="col" className="col-amount">Vergilenen</th><th scope="col">Vergi</th></tr>
+              </thead>
+              <tbody>
+                {due.rows.map((row) => (
+                  <tr key={row.from}>
+                    <td className="num">{row.to === null ? fmtLimit(row.from) + " TL üstü" : fmtLimit(row.from) + " – " + fmtLimit(row.to)}</td>
+                    <td className="num">{pct(row.rate * 100)}</td>
+                    <td className="num col-amount">{formatCurrency(row.amount)}</td>
+                    <td className="num">{formatCurrency(row.tax)}</td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr><th scope="row" colSpan={2}>Toplam gelir vergisi</th><td className="col-amount" aria-hidden="true" /><td className="num">{formatCurrency(due.total)}</td></tr>
+              </tfoot>
+            </table>
+          </div>
+        )}
+        <p className={"field-hint" + (data.tariffKnown ? "" : " tone-warn")}>
+          {data.tariffKnown
+            ? year + " gelir vergisi tarifesi (GVK 103, ücret dışı gelirler)."
+            : year + " tarifesi kayıtlı değil; " + data.tariffYear + " tarifesiyle hesaplandı, sonuç yaklaşıktır."}
+          {" "}Yalnız kira geliri varsayıldı: maaş ya da başka gelirin varsa matrah birleşir ve vergi daha yüksek çıkar. Beyanname damga vergisi dahil değil.
+        </p>
+      </section>
 
       {data.tenants.length ? (
         <section className="tax-card glass" aria-labelledby="tax-tenants">
