@@ -41,6 +41,9 @@ export default function TaxSummary({ token, onFlash }) {
   const [exemptionInput, setExemptionInput] = useState("");
   const [deductible, setDeductible] = useState(null);
   const [method, setMethod] = useState(null);
+  // GVK 74: götürü gideri seçen 2 yıl geçmeden gerçek gidere dönemez.
+  // Kullanıcı son iki yılda götürü seçtiyse gerçek gider kilitlenir.
+  const [lumpLocked, setLumpLocked] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -65,7 +68,24 @@ export default function TaxSummary({ token, onFlash }) {
     };
   }, [year, token, onFlash]);
 
-  useEffect(() => setMethod(null), [year]);
+  useEffect(() => {
+    setMethod(null);
+    try {
+      setLumpLocked(window.localStorage.getItem("tax-lump-locked-" + year) === "1");
+    } catch {
+      setLumpLocked(false);
+    }
+  }, [year]);
+
+  function toggleLumpLock(next) {
+    setLumpLocked(next);
+    if (next) setMethod(null);
+    try {
+      window.localStorage.setItem("tax-lump-locked-" + year, next ? "1" : "0");
+    } catch {
+      /* depolama kapalı: yalnız bu oturumda geçerli */
+    }
+  }
 
   const header = (
     <div className="view-bar">
@@ -101,12 +121,12 @@ export default function TaxSummary({ token, onFlash }) {
   const realBase = Math.max(taxable - realDeductible, 0);
 
   const noFiling = gross > 0 && gross <= exemption;
-  const better = realBase < lumpBase ? "real" : "lump";
+  const better = !lumpLocked && realBase < lumpBase ? "real" : "lump";
   const saving = Math.abs(lumpBase - realBase);
   const exemptionUnknown = data.exemption === null || data.exemption === undefined;
 
   // Devlete ödenecek vergi: seçilen (yoksa daha düşük matrahlı) yöntem.
-  const chosen = method || better;
+  const chosen = lumpLocked ? "lump" : method || better;
   const base = noFiling ? 0 : chosen === "real" ? realBase : lumpBase;
   const due = incomeTax(base, data.tariff);
   const effective = gross > 0 ? (due.total / gross) * 100 : 0;
@@ -175,8 +195,14 @@ export default function TaxSummary({ token, onFlash }) {
             ) : null}
             <p className="tax-verdict">
               <Scales weight="fill" />
-              Daha düşük matrah: <strong>{better === "real" ? "Gerçek gider" : "Götürü gider"}</strong>
-              {!isPrivate() && saving > 0 ? <> · fark {formatCurrency(saving)}</> : null}
+              {lumpLocked ? (
+                <>Yöntem: <strong>Götürü gider</strong> (son 2 yıl seçimi)</>
+              ) : (
+                <>
+                  Daha düşük matrah: <strong>{better === "real" ? "Gerçek gider" : "Götürü gider"}</strong>
+                  {!isPrivate() && saving > 0 ? <> · fark {formatCurrency(saving)}</> : null}
+                </>
+              )}
             </p>
           </div>
         ) : (
@@ -302,7 +328,11 @@ export default function TaxSummary({ token, onFlash }) {
             <div><dt>Götürü gider ({pct(data.lumpRate * 100)})</dt><dd className="num">− {formatCurrency(lumpExpense)}</dd></div>
             <div className="is-total"><dt>Matrah</dt><dd className="num">{formatCurrency(lumpBase)}</dd></div>
           </dl>
-          <p className="field-hint">Belge gerekmez. Gerçek gidere geçen 2 yıl geçmeden götürüye dönemez.</p>
+          <p className="field-hint">Belge gerekmez. Götürü gideri seçen 2 yıl geçmeden gerçek gidere dönemez.</p>
+          <label className="tax-lock">
+            <input type="checkbox" checked={lumpLocked} onChange={(event) => toggleLumpLock(event.target.checked)} />
+            <span>Son 2 yılın beyanında götürü gider seçtim <small>(gerçek gider bu yıl kullanılamaz)</small></span>
+          </label>
         </section>
 
         <section className={"tax-card glass" + (better === "real" && !noFiling ? " is-best" : "")} aria-labelledby="tax-real">
@@ -343,6 +373,8 @@ export default function TaxSummary({ token, onFlash }) {
                   role="radio"
                   aria-checked={chosen === key}
                   className={"tax-method-btn" + (chosen === key ? " is-on" : "")}
+                  disabled={key === "real" && lumpLocked}
+                  title={key === "real" && lumpLocked ? "Son 2 yılda götürü gider seçildiği için kullanılamaz" : undefined}
                   onClick={() => setMethod(key)}
                 >
                   {label}

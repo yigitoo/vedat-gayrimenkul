@@ -4486,6 +4486,10 @@ body, .rail, .topbar, .tile, .panel, .row, .btn, .rail-link, .tab {
 .tax-method-btn small { font-size: var(--fs-xs); color: var(--ok); font-weight: 600; }
 .tax-method-btn.is-on { background: var(--accent); color: #fff; }
 .tax-method-btn.is-on small { color: inherit; opacity: 0.85; }
+.tax-method-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.tax-lock { display: flex; align-items: flex-start; gap: var(--a-2); font-size: var(--fs-sm); cursor: pointer; }
+.tax-lock input { width: 18px; height: 18px; margin-top: 1px; flex: none; accent-color: var(--accent); }
+.tax-lock small { display: block; font-size: var(--fs-xs); color: var(--text-3); }
 .tax-due-body { display: grid; grid-template-columns: minmax(220px, 0.8fr) minmax(0, 1.2fr); gap: var(--a-5); align-items: start; }
 .tax-due-total { display: grid; gap: var(--a-1); }
 .tax-due-total > strong { font-size: clamp(28px, 4vw, 40px); font-weight: 700; letter-spacing: -0.03em; line-height: 1.05; }
