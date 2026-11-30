@@ -10,6 +10,8 @@ const ledgerEntrySchema = new Schema({
   month: { type: Number, required: true, min: 1, max: 12 },
   year: { type: Number, required: true },
   note: { type: String, default: '', trim: true, maxlength: 240 },
+  // Alan (market, fatura…). Boşsa ekran başlıktan tahmin eder.
+  category: { type: String, default: '', trim: true, maxlength: 24 },
 }, { timestamps: true });
 
 ledgerEntrySchema.index({ year: 1, month: 1, day: 1 });

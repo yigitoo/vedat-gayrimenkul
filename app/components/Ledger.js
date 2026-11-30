@@ -12,9 +12,11 @@ import {
   X,
 } from "@phosphor-icons/react";
 import { BarList } from "./Charts";
+import LedgerInsights from "./LedgerInsights";
 import { askConfirm } from "./Feedback";
 import MoneyField from "./MoneyField";
 import { apiRequest, downloadCsv, formatCurrency, toDateInput } from "../lib/client";
+import { LEDGER_CATEGORIES, categoryInfo, categoryOf, guessCategory } from "../lib/ledgerCategories";
 
 const MONTHS = [
   "Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran",
@@ -31,6 +33,7 @@ function emptyForm(year, month) {
     amount: "",
     date: toDateInput(sameMonth ? today : new Date(year, month - 1, 1)),
     note: "",
+    category: "",
   };
 }
 
@@ -39,8 +42,9 @@ function entryDate(entry) {
 }
 
 /* Gider notları: net gelire, aidata, kiracıya karışmayan serbest defter.
-   Yıl tek seferde çekilir; ay listesi, gün raporu ve aylık tablo aynı
-   veriden türetilir. */
+   Yıl tek seferde çekilir; ay özeti, ay listesi, gün raporu ve aylık tablo
+   aynı veriden türetilir. En üstte seçili ayın özeti (nereye gitti, en büyük
+   harcamalar) durur; alan seçilmeyen kayıt başlığından tahmin edilir. */
 export default function LedgerView({ token, onFlash }) {
   const [year, setYear] = useState(() => new Date().getFullYear());
   const [month, setMonth] = useState(() => new Date().getMonth() + 1);
@@ -51,6 +55,9 @@ export default function LedgerView({ token, onFlash }) {
   const [saving, setSaving] = useState(false);
   const [removing, setRemoving] = useState("");
   const [tab, setTab] = useState("list");
+  const [catFilter, setCatFilter] = useState("");
+
+  useEffect(() => setCatFilter(""), [year, month]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -74,6 +81,12 @@ export default function LedgerView({ token, onFlash }) {
     [entries, month]
   );
   const monthTotal = monthEntries.reduce((sum, entry) => sum + entry.amount, 0);
+  const listEntries = catFilter ? monthEntries.filter((entry) => categoryOf(entry) === catFilter) : monthEntries;
+  const previous = new Date(year, month - 2, 1);
+  const previousTotal = summary.months.find(
+    (item) => item.year === previous.getFullYear() && item.month === previous.getMonth() + 1
+  )?.total || 0;
+  const autoCategory = guessCategory(form.title);
   const yearTotal = entries.reduce((sum, entry) => sum + entry.amount, 0);
 
   const days = useMemo(() => {
@@ -131,6 +144,7 @@ export default function LedgerView({ token, onFlash }) {
       amount: String(entry.amount),
       date: toDateInput(new Date(entry.year, entry.month - 1, entry.day)),
       note: entry.note,
+      category: entry.category || "",
     });
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -139,7 +153,13 @@ export default function LedgerView({ token, onFlash }) {
     event.preventDefault();
     setSaving(true);
     try {
-      const body = JSON.stringify({ title: form.title, amount: form.amount, date: form.date, note: form.note });
+      const body = JSON.stringify({
+        title: form.title,
+        amount: form.amount,
+        date: form.date,
+        note: form.note,
+        category: form.category || autoCategory,
+      });
       if (form.id) {
         await apiRequest("/api/ledger?id=" + form.id, { method: "PATCH", body }, token);
       } else {
@@ -198,40 +218,6 @@ export default function LedgerView({ token, onFlash }) {
 
   return (
     <div className="view" data-busy={loading} aria-busy={loading}>
-      <article className="panel glass ledger-total">
-        <div className="ledger-total-main">
-          <p className="eyebrow">Tüm gider notları</p>
-          <h2>Genel toplam</h2>
-          <strong className="num tone-warn">{formatCurrency(summary.total)}</strong>
-          <small>
-            {summary.count} kayıt · {summary.months.length} ay
-            {summary.months.length ? " · aylık ortalama " + formatCurrency(summary.total / summary.months.length) : ""}
-          </small>
-        </div>
-        {summary.months.length ? (
-          <div className="ledger-total-months" aria-label="Ay ay toplamlar">
-            {summary.months.map((item) => (
-              <button
-                key={item.year + "-" + item.month}
-                type="button"
-                className={"ledger-total-month" + (item.year === year && item.month === month ? " is-active" : "")}
-                onClick={() => {
-                  setYear(item.year);
-                  setMonth(item.month);
-                  setTab("list");
-                }}
-              >
-                <span>{MONTHS[item.month - 1]} {item.year}</span>
-                <small>{item.count} kayıt</small>
-                <strong className="num">{formatCurrency(item.total)}</strong>
-              </button>
-            ))}
-          </div>
-        ) : (
-          <p className="chips-empty">Henüz gider notu yok.</p>
-        )}
-      </article>
-
       <div className="view-bar">
         <div className="cal-nav">
           <button type="button" className="icon-btn" onClick={() => shiftMonth(-1)} aria-label="Önceki ay">
@@ -259,6 +245,18 @@ export default function LedgerView({ token, onFlash }) {
         </div>
       </div>
 
+      <LedgerInsights
+        year={year}
+        month={month}
+        entries={monthEntries}
+        previousTotal={previousTotal}
+        activeCategory={catFilter}
+        onCategory={(key) => {
+          setCatFilter(key);
+          setTab("list");
+        }}
+      />
+
       <div className="duo ledger-duo">
         <article className="panel glass">
           <div className="panel-head">
@@ -285,6 +283,30 @@ export default function LedgerView({ token, onFlash }) {
                   autoComplete="off"
                   required
                 />
+              </div>
+              <div className="field span-2">
+                <span className="field-label" id="ledger-cat-label">
+                  Alan <span>{form.category ? "" : "(otomatik: " + categoryInfo(autoCategory).label + ")"}</span>
+                </span>
+                <div className="ledger-cat-chips" role="radiogroup" aria-labelledby="ledger-cat-label">
+                  {LEDGER_CATEGORIES.map((item) => {
+                    const Icon = item.icon;
+                    const on = (form.category || autoCategory) === item.key;
+                    return (
+                      <button
+                        key={item.key}
+                        type="button"
+                        role="radio"
+                        aria-checked={on}
+                        className={"ledger-cat-chip" + (on ? " is-on" : "") + (on && !form.category ? " is-auto" : "")}
+                        onClick={() => update("category", form.category === item.key ? "" : item.key)}
+                      >
+                        <Icon weight={on ? "fill" : "regular"} />
+                        {item.label}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
               <MoneyField id="ledger-amount" label="Tutar" value={form.amount} onChange={(value) => update("amount", value)} kind="expense" required />
               <div className="field">
@@ -327,6 +349,12 @@ export default function LedgerView({ token, onFlash }) {
                 <div>
                   <p className="eyebrow">{MONTHS[month - 1]} {year}</p>
                   <h2>Gider listesi</h2>
+                  {catFilter ? (
+                    <button type="button" className="ledger-filter-chip" onClick={() => setCatFilter("")}>
+                      {categoryInfo(catFilter).label} · {listEntries.length} kayıt · {formatCurrency(listEntries.reduce((sum, entry) => sum + entry.amount, 0))}
+                      <X weight="bold" aria-label="Süzmeyi kaldır" />
+                    </button>
+                  ) : null}
                 </div>
                 <button className="btn btn-glass btn-sm" type="button" onClick={exportMonth} disabled={!monthEntries.length}>
                   <DownloadSimple weight="bold" />
@@ -334,10 +362,12 @@ export default function LedgerView({ token, onFlash }) {
                 </button>
               </div>
               <div className="feed">
-                {monthEntries.length ? (
-                  monthEntries.map((entry) => (
+                {listEntries.length ? (
+                  listEntries.map((entry) => {
+                    const Icon = categoryInfo(categoryOf(entry)).icon;
+                    return (
                     <div className={"feed-item" + (form.id === entry.id ? " is-active" : "")} key={entry.id}>
-                      <span className="feed-mark tone-warn"><Notebook weight="fill" /></span>
+                      <span className="feed-mark tone-warn"><Icon weight="fill" /></span>
                       <div className="feed-body">
                         <strong>{entry.title}</strong>
                         <span>
@@ -358,7 +388,8 @@ export default function LedgerView({ token, onFlash }) {
                         <Trash weight="bold" />
                       </button>
                     </div>
-                  ))
+                    );
+                  })
                 ) : (
                   <div className="empty">
                     <Notebook weight="duotone" />
@@ -475,6 +506,41 @@ export default function LedgerView({ token, onFlash }) {
           ) : null}
         </article>
       </div>
+
+      <article className="panel glass ledger-total">
+        <div className="ledger-total-main">
+          <p className="eyebrow">Tüm gider notları · ay ay</p>
+          <h2>Genel toplam</h2>
+          <strong className="num tone-warn">{formatCurrency(summary.total)}</strong>
+          <small>
+            {summary.count} kayıt · {summary.months.length} ay
+            {summary.months.length ? " · aylık ortalama " + formatCurrency(summary.total / summary.months.length) : ""}
+          </small>
+        </div>
+        {summary.months.length ? (
+          <div className="ledger-total-months" aria-label="Ay ay toplamlar">
+            {summary.months.map((item) => (
+              <button
+                key={item.year + "-" + item.month}
+                type="button"
+                className={"ledger-total-month" + (item.year === year && item.month === month ? " is-active" : "")}
+                onClick={() => {
+                  setYear(item.year);
+                  setMonth(item.month);
+                  setTab("list");
+                }}
+              >
+                <span>{MONTHS[item.month - 1]} {item.year}</span>
+                <small>{item.count} kayıt</small>
+                <strong className="num">{formatCurrency(item.total)}</strong>
+              </button>
+            ))}
+          </div>
+        ) : (
+          <p className="chips-empty">Henüz gider notu yok.</p>
+        )}
+      </article>
+
     </div>
   );
 }
