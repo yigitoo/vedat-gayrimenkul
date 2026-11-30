@@ -6,6 +6,7 @@ import {
   CheckCircle,
   Clock,
   MagnifyingGlass,
+  MinusCircle,
   PencilSimple,
   PiggyBank,
   WarningCircle,
@@ -15,16 +16,18 @@ import { SheetFrame } from "./Sheets";
 import MoneyField from "./MoneyField";
 import { apiRequest, formatCurrency, formatDate, initials, matchesSearch, normalizeSearch, parseMoney } from "../lib/client";
 
-/* Depozito takibi. Durum alınan tutardan hesaplanır:
-   0 → Alınmadı (kırmızı), tutarın tamamı → Alındı (yeşil), arası → Kısmi.
-   "Alındı" tek dokunuşla tamamını yazar, "Alınmadı" sıfırlar; kısmi tutar
-   depozitoyu karşılayınca kendiliğinden yeşile döner. Kiracı arşive
-   giderse burada da Arşiv bölümüne geçer; orada iade işaretlenir. */
+/* Depozito takibi. Hiç işaretlenmemiş kiracı "Depozitosuz" (gri) sayılır ve
+   toplamlara girmez; depozitosuz oturanlar için hiçbir şey yapmak gerekmez.
+   "Alındı" tamamını yazar (yeşil), "Alınmadı" depozitonun beklendiğini ama
+   alınmadığını işaretler (kırmızı); kısmi tutar depozitoyu karşılayınca
+   kendiliğinden yeşile döner. Seçili düğmeye yeniden basmak işareti kaldırır
+   (Depozitosuz). Kiracı arşive giderse burada da Arşiv bölümüne geçer. */
 
 const STATUS = {
   full: { label: "Alındı", tone: "ok", icon: CheckCircle },
   partial: { label: "Kısmi", tone: "warn", icon: Clock },
   none: { label: "Alınmadı", tone: "bad", icon: XCircle },
+  free: { label: "Depozitosuz", tone: "calm", icon: MinusCircle },
 };
 
 const FILTERS = [
@@ -32,6 +35,7 @@ const FILTERS = [
   ["none", "Alınmadı"],
   ["partial", "Kısmi"],
   ["full", "Alındı"],
+  ["free", "Depozitosuz"],
 ];
 
 function AmountSheet({ item, token, onClose, onSaved }) {
@@ -191,8 +195,10 @@ export default function DepositsView({ token, onFlash }) {
     .filter((item) => filter === "all" || item.status === filter)
     .filter((item) => matchesSearch(needle, item.name, item.address));
   const shownArchived = archived.filter((item) => matchesSearch(needle, item.name, item.address));
-  const total = active.reduce((sum, item) => sum + item.amount, 0);
-  const received = active.reduce((sum, item) => sum + Math.min(item.received, item.amount), 0);
+  // Depozitosuz kiracılar toplama girmez.
+  const tracked = active.filter((item) => item.status !== "free");
+  const total = tracked.reduce((sum, item) => sum + item.amount, 0);
+  const received = tracked.reduce((sum, item) => sum + Math.min(item.received, item.amount), 0);
   const counts = active.reduce((acc, item) => ({ ...acc, [item.status]: (acc[item.status] || 0) + 1 }), {});
   const rate = total ? Math.round((received / total) * 100) : 0;
 
@@ -211,6 +217,7 @@ export default function DepositsView({ token, onFlash }) {
           <li className="tone-ok"><CheckCircle weight="fill" />{counts.full || 0} alındı</li>
           <li className="tone-warn"><Clock weight="fill" />{counts.partial || 0} kısmi</li>
           <li className="tone-bad"><XCircle weight="fill" />{counts.none || 0} alınmadı</li>
+          <li className="tone-calm"><MinusCircle weight="fill" />{counts.free || 0} depozitosuz</li>
         </ul>
       </section>
 
@@ -246,6 +253,8 @@ export default function DepositsView({ token, onFlash }) {
             const info = STATUS[item.status];
             const Glyph = info.icon;
             const busy = pending === item.id;
+            const undo = { received: item.received, expected: item.expected };
+            const isFree = item.status === "free";
             const pct = item.amount ? Math.min(100, Math.round((item.received / item.amount) * 100)) : 0;
             return (
               <article className={"deposit-row glass is-" + item.status} key={item.id} style={{ "--i": index }}>
@@ -257,7 +266,7 @@ export default function DepositsView({ token, onFlash }) {
                   </div>
                 </div>
 
-                <button type="button" className="deposit-amount" onClick={() => setSheet(item)} aria-label={item.name + " depozito tutarını değiştir"}>
+                <button type="button" className={"deposit-amount" + (isFree ? " is-muted" : "")} onClick={() => setSheet(item)} aria-label={item.name + " depozito tutarını değiştir"}>
                   <span>{item.amountIsDefault ? "1 kira bedeli" : "Depozito"}</span>
                   <strong className="num">{formatCurrency(item.amount)}</strong>
                   <PencilSimple weight="bold" aria-hidden="true" />
@@ -271,7 +280,9 @@ export default function DepositsView({ token, onFlash }) {
                   {item.status === "partial" ? (
                     <small className="num">{formatCurrency(item.remaining)} kaldı</small>
                   ) : null}
-                  <span className="deposit-progress" aria-hidden="true"><i className={"tone-" + info.tone} style={{ width: pct + "%" }} /></span>
+                  {isFree ? null : (
+                    <span className="deposit-progress" aria-hidden="true"><i className={"tone-" + info.tone} style={{ width: pct + "%" }} /></span>
+                  )}
                 </div>
 
                 <div className="deposit-actions">
@@ -281,7 +292,9 @@ export default function DepositsView({ token, onFlash }) {
                       className={"deposit-btn is-yes" + (item.status === "full" ? " is-on" : "")}
                       aria-pressed={item.status === "full"}
                       disabled={busy}
-                      onClick={() => patch(item, { received: item.amount }, item.name + " · depozito alındı.", { received: item.received })}
+                      onClick={() => (item.status === "full"
+                        ? patch(item, { received: 0, expected: false }, item.name + " · işaret kaldırıldı (depozitosuz).", undo)
+                        : patch(item, { received: item.amount, expected: true }, item.name + " · depozito alındı.", undo))}
                     >
                       <CheckCircle weight={item.status === "full" ? "fill" : "bold"} />
                       Alındı
@@ -291,7 +304,9 @@ export default function DepositsView({ token, onFlash }) {
                       className={"deposit-btn is-no" + (item.status === "none" ? " is-on" : "")}
                       aria-pressed={item.status === "none"}
                       disabled={busy}
-                      onClick={() => patch(item, { received: 0 }, item.name + " · depozito alınmadı olarak işaretlendi.", { received: item.received })}
+                      onClick={() => (item.status === "none"
+                        ? patch(item, { received: 0, expected: false }, item.name + " · işaret kaldırıldı (depozitosuz).", undo)
+                        : patch(item, { received: 0, expected: true }, item.name + " · depozito alınmadı olarak işaretlendi.", undo))}
                     >
                       <XCircle weight={item.status === "none" ? "fill" : "bold"} />
                       Alınmadı
@@ -302,9 +317,9 @@ export default function DepositsView({ token, onFlash }) {
                     disabled={busy}
                     onSave={(amount) => patch(
                       item,
-                      { received: amount },
+                      { received: amount, expected: amount > 0 ? true : item.expected },
                       item.name + " · alınan " + formatCurrency(amount) + (amount >= item.amount ? " · depozito tamamlandı." : "."),
-                      { received: item.received }
+                      undo
                     )}
                   />
                 </div>

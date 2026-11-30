@@ -4355,6 +4355,8 @@ body, .rail, .topbar, .tile, .panel, .row, .btn, .rail-link, .tab {
 .deposit-row.is-full { border-left-color: var(--ok); }
 .deposit-row.is-partial { border-left-color: var(--warn); }
 .deposit-row.is-none { border-left-color: var(--bad); }
+.deposit-row.is-free { border-left-color: var(--calm); }
+.deposit-amount.is-muted { opacity: 0.7; }
 .deposit-row.is-archived { grid-template-columns: minmax(0, 1.6fr) minmax(130px, auto) minmax(120px, 0.8fr) auto; opacity: 0.92; }
 
 .deposit-amount {
