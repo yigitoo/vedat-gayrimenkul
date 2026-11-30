@@ -4609,6 +4609,41 @@ body, .rail, .topbar, .tile, .panel, .row, .btn, .rail-link, .tab {
   .deposit-row .deposit-progress { width: 96px; }
 }
 
+/* Vergi özeti · ay ay vergi payı ve ödeme takvimi */
+.tax-method-note { font-size: var(--fs-xs); color: var(--text-3); font-weight: 600; }
+.tax-timeline { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--a-2); counter-reset: step; }
+.tax-timeline li { position: relative; display: grid; gap: 2px; padding: var(--a-3); border-radius: var(--r-2); border: 1px solid var(--line); background: var(--solid); }
+.tax-timeline li span { font-size: var(--fs-xs); color: var(--text-3); font-weight: 600; }
+.tax-timeline li strong { font-size: var(--fs-sm); }
+.tax-timeline li small { font-size: var(--fs-sm); color: var(--text-2); }
+.tax-timeline li.is-done { background: var(--solid-2); }
+.tax-timeline li.is-next { border-color: var(--accent); background: var(--accent-soft); }
+.tax-countdown { display: flex; align-items: center; gap: var(--a-2); margin: 0; font-size: var(--fs-sm); color: var(--text-2); }
+.tax-countdown svg { width: 16px; height: 16px; color: var(--accent); flex: none; }
+.tax-month-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.tax-month-table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
+.tax-month-table th, .tax-month-table td { padding: var(--a-2); text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.tax-month-table th:first-child { text-align: left; }
+.tax-month-table thead th { font-size: var(--fs-xs); color: var(--text-3); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+.tax-month-table tbody th { font-weight: 600; }
+.tax-month-table tr.is-future { color: var(--text-3); }
+.tax-month-table tr.is-now { background: var(--accent-soft); }
+.tax-month-table tr.is-now th::after { content: " · bu ay"; font-size: var(--fs-xs); color: var(--accent); font-weight: 600; }
+.tax-month-tax { min-width: 120px; }
+.tax-month-tax strong { display: block; }
+.tax-month-bar { display: block; height: 4px; margin-top: 4px; margin-left: auto; width: 100%; max-width: 120px; border-radius: var(--r-full); background: var(--line); overflow: hidden; }
+.tax-month-bar i { display: block; height: 100%; margin-left: auto; border-radius: inherit; background: var(--accent); }
+.tax-month-table tfoot th, .tax-month-table tfoot td { font-weight: 700; border-bottom: 0; }
+.tax-month-table tfoot tr.is-projection th, .tax-month-table tfoot tr.is-projection td { font-weight: 600; color: var(--text-2); border-top: 1px dashed var(--line); }
+@media (max-width: 720px) {
+  .tax-timeline { grid-template-columns: minmax(0, 1fr); }
+  .tax-month-table .col-amount { display: none; }
+  .tax-month-table th, .tax-month-table td { padding: var(--a-2) 4px; }
+  .tax-month-table thead th { white-space: normal; vertical-align: bottom; }
+  .tax-month-table tr.is-now th::after { content: ""; }
+  .tax-month-tax { min-width: 0; }
+}
+
 /* ---------- 58. Gider notları · ay özeti ---------- */
 /* Seçili ayın özeti: toplam + geçen aya göre, alanlara göre dağılım (en çok
    giden alan vurgulu), en büyük beş harcama. Alan satırına dokununca liste

@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Bank, CaretLeft, CaretRight, CheckCircle, Info, Receipt, Scales, WarningCircle } from "@phosphor-icons/react";
+import { Bank, CalendarCheck, CaretLeft, CaretRight, CheckCircle, Info, Receipt, Scales, WarningCircle } from "@phosphor-icons/react";
 import { apiRequest, formatCurrency, isPrivate, parseMoney } from "../lib/client";
-import { incomeTax } from "../lib/tax";
+import { incomeTax, rentTax } from "../lib/tax";
 
 /* Kira geliri vergi özeti (konut, nakit esası). Yıl içinde tahsil edilen
    kira → istisna düşülür → götürü gider (%15) ile gerçek gider karşılaştırılır.
@@ -12,16 +12,30 @@ import { incomeTax } from "../lib/tax";
    ettirilmelidir. İşyeri kirası (stopajlı) bu hesaba girmez.
    "Devlete ödenecek vergi" bölümü seçilen yöntemin matrahına o yılın gelir
    vergisi tarifesini uygular; vergi Mart ve Temmuz'da iki eşit taksitte
-   ödenir. Başka gelir (ücret vb.) varsa matrah birleşir, vergi artar. */
+   ödenir. Başka gelir (ücret vb.) varsa matrah birleşir, vergi artar.
+   "Ay ay vergi payı": yılın etkin vergi oranı (yıllık vergi ÷ brüt kira)
+   her ayın tahsilatına uygulanır; ayların toplamı yıllık vergiye eşittir.
+   İçinde bulunulan yıl bitmediği için oran, aktif kiraların Aralık'a kadar
+   süreceği varsayılan yıl sonu tahmininden gelir. */
+
+const MONTHS = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
+
+// Türkiye saatiyle bugün (yıl, ay 1-12, gün).
+function istanbulToday() {
+  const now = new Date(Date.now() + 3 * 3600000);
+  return { year: now.getUTCFullYear(), month: now.getUTCMonth() + 1, day: now.getUTCDate() };
+}
 
 function pct(value) {
   return "%" + new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 1 }).format(value);
 }
 
 export default function TaxSummary({ token, onFlash }) {
-  const thisYear = new Date().getFullYear();
-  // Beyan, bir önceki yılın geliri için yapılır (Mart).
-  const [year, setYear] = useState(thisYear - 1);
+  const today = istanbulToday();
+  const thisYear = today.year;
+  // Mart sonuna kadar geçen yılın beyanı öncelikli; sonrasında bu yılın
+  // kiraları (ertesi Mart'ta beyan edilecek) gösterilir.
+  const [year, setYear] = useState(today.month <= 3 ? thisYear - 1 : thisYear);
   const [data, setData] = useState(null);
   const [busy, setBusy] = useState(false);
   const [exemptionInput, setExemptionInput] = useState("");
@@ -99,6 +113,36 @@ export default function TaxSummary({ token, onFlash }) {
   const installment = Math.round((due.total / 2) * 100) / 100;
   const fmtLimit = (value) => new Intl.NumberFormat("tr-TR").format(value);
 
+  const taxArgs = { exemption, method: chosen, lumpRate: data.lumpRate, tariff: data.tariff };
+  const isCurrentYear = year === thisYear;
+  const lastMonth = isCurrentYear ? today.month : 12;
+  const monthGross = (data.months || []).map((item) => item.gross);
+  const thisMonthGross = isCurrentYear ? monthGross[today.month - 1] || 0 : 0;
+
+  // Yıl sonu tahmini (bu yıl): kalan aylar aktif kiralarla dolar.
+  const projectedGross = isCurrentYear
+    ? gross + Math.max((data.expectedMonthly || 0) - thisMonthGross, 0) + (data.expectedMonthly || 0) * (12 - today.month)
+    : gross;
+  const projected = isCurrentYear ? rentTax({ gross: projectedGross, deductibleExpenses: realTotal, ...taxArgs }) : { tax: due.total };
+  const yearTax = projected.tax;
+  const yearRate = projectedGross > 0 ? yearTax / projectedGross : 0;
+
+  // Ay ay vergi payı: ayın kirası × yılın etkin oranı.
+  let running = 0;
+  const monthRows = (data.months || []).map((item) => {
+    const future = item.month > lastMonth;
+    const monthTax = future ? 0 : Math.round(item.gross * yearRate * 100) / 100;
+    running += monthTax;
+    return { ...item, future, monthTax, cumTax: running };
+  });
+  const setAside = running;
+  const maxMonthTax = Math.max(...monthRows.map((row) => row.monthTax), 1);
+  const currentRow = isCurrentYear ? monthRows[today.month - 1] : null;
+
+  // Beyan takvimi: 1–31 Mart (beyan + 1. taksit), 31 Temmuz (2. taksit).
+  const filingDeadline = Date.UTC(year + 1, 2, 31);
+  const daysLeft = Math.ceil((filingDeadline - Date.UTC(today.year, today.month - 1, today.day)) / 86400000);
+
   function toggle(category) {
     setDeductible((current) => {
       const next = new Set(current);
@@ -118,12 +162,15 @@ export default function TaxSummary({ token, onFlash }) {
           <strong className="tax-hero-value num">{formatCurrency(gross)}</strong>
           <span className="tax-hero-sub">{data.tenants.length} kiracıdan tahsil edilen (ödeme tarihine göre)</span>
         </div>
-        {noFiling ? (
+        {yearTax <= 0 && gross > 0 ? (
           <p className="tax-verdict is-ok"><CheckCircle weight="fill" />Gelir istisna tutarının altında: yalnız konut kirası varsa beyan gerekmez.</p>
         ) : gross > 0 ? (
           <div className="tax-hero-due">
-            <span className="eyebrow">Devlete ödenecek vergi</span>
-            <strong className="num">{formatCurrency(due.total)}</strong>
+            <span className="eyebrow">{isCurrentYear ? "Mart–Temmuz " + (year + 1) + " ödenecek · tahmini" : "Devlete ödenecek vergi"}</span>
+            <strong className="num">{formatCurrency(yearTax)}</strong>
+            {isCurrentYear ? (
+              <span className="tax-hero-sub">Şu ana kadar kenara ayır: <strong className="num">{formatCurrency(setAside)}</strong> · oran {pct(yearRate * 100)}</span>
+            ) : null}
             <p className="tax-verdict">
               <Scales weight="fill" />
               Daha düşük matrah: <strong>{better === "real" ? "Gerçek gider" : "Götürü gider"}</strong>
@@ -133,6 +180,91 @@ export default function TaxSummary({ token, onFlash }) {
         ) : (
           <p className="tax-verdict"><Info weight="fill" />Bu yıl için tahsil edilmiş kira yok.</p>
         )}
+      </section>
+
+      <section className="tax-card tax-months glass" aria-labelledby="tax-months">
+        <div className="tax-due-head">
+          <h2 id="tax-months" className="eyebrow"><CalendarCheck weight="fill" />Ay ay vergi payı · {year}</h2>
+          <span className="tax-method-note">Her aya {pct(yearRate * 100)} · {chosen === "real" ? "gerçek gider" : "götürü gider"}</span>
+        </div>
+
+        <ol className="tax-timeline" aria-label="Ödeme takvimi">
+          <li className="is-done">
+            <span>Ocak–Aralık {year}</span>
+            <strong>Kiralar toplanır</strong>
+            <small>{isCurrentYear ? "Şu an " + MONTHS[today.month - 1] + " · vergi birikiyor" : "Yıl kapandı"}</small>
+          </li>
+          <li className={daysLeft >= 0 && daysLeft <= 120 ? "is-next" : ""}>
+            <span>1–31 Mart {year + 1}</span>
+            <strong>Beyan + 1. taksit</strong>
+            <small className="num">{yearTax <= 0 ? "Ödeme yok" : formatCurrency(yearTax / 2) + (isCurrentYear ? " (tahmini)" : "")}</small>
+          </li>
+          <li>
+            <span>31 Temmuz {year + 1}</span>
+            <strong>2. taksit</strong>
+            <small className="num">{yearTax <= 0 ? "Ödeme yok" : formatCurrency(yearTax / 2) + (isCurrentYear ? " (tahmini)" : "")}</small>
+          </li>
+        </ol>
+        {daysLeft > 0 ? (
+          <p className="tax-countdown"><CalendarCheck weight="bold" />Beyanın son günü 31 Mart {year + 1}: <strong className="num">{daysLeft} gün</strong> kaldı.</p>
+        ) : daysLeft >= -122 && yearTax > 0 ? (
+          <p className="tax-countdown"><CalendarCheck weight="bold" />Beyan süresi geçti; 2. taksitin son günü 31 Temmuz {year + 1}.</p>
+        ) : null}
+
+        <div className="tax-month-wrap">
+          <table className="tax-month-table">
+            <caption className="sr-only">{year} ay ay kira ve vergi payı</caption>
+            <thead>
+              <tr>
+                <th scope="col">Ay</th>
+                <th scope="col">Toplanan kira</th>
+                <th scope="col">Bu ayın vergisi</th>
+                <th scope="col">Birikmiş</th>
+              </tr>
+            </thead>
+            <tbody>
+              {monthRows.map((row) => (
+                <tr
+                  key={row.month}
+                  className={(row.future ? "is-future" : "") + (currentRow && row.month === currentRow.month ? " is-now" : "")}
+                >
+                  <th scope="row">{MONTHS[row.month - 1]}</th>
+                  <td className="num">{row.future ? "—" : formatCurrency(row.gross)}</td>
+                  <td className="num tax-month-tax">
+                    {row.future ? "—" : (
+                      <>
+                        <strong>{formatCurrency(row.monthTax)}</strong>
+                        <span className="tax-month-bar" aria-hidden="true"><i style={{ width: (row.monthTax / maxMonthTax) * 100 + "%" }} /></span>
+                      </>
+                    )}
+                  </td>
+                  <td className="num">{row.future ? "—" : formatCurrency(row.cumTax)}</td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot>
+              <tr>
+                <th scope="row">{isCurrentYear ? "Şu ana kadar" : "Yıl toplamı"}</th>
+                <td className="num">{formatCurrency(gross)}</td>
+                <td className="num">{formatCurrency(setAside)}</td>
+                <td className="num">{formatCurrency(setAside)}</td>
+              </tr>
+              {isCurrentYear ? (
+                <tr className="is-projection">
+                  <th scope="row">Yıl sonu tahmini</th>
+                  <td className="num">{formatCurrency(projectedGross)}</td>
+                  <td className="num">{formatCurrency(yearTax)}</td>
+                  <td className="num">{formatCurrency(yearTax)}</td>
+                </tr>
+              ) : null}
+            </tfoot>
+          </table>
+        </div>
+        <p className="field-hint">
+          Her ayın vergisi = o ay topladığın kira × yılın vergi oranı ({pct(yearRate * 100)}). Ayların toplamı yıllık vergiye eşittir;
+          bu tutarları her ay kenara ayırırsan Mart ve Temmuz {year + 1}'de ödeme hazır olur.
+          {isCurrentYear ? " Yıl bitmediği için oran tahminidir: aktif kiracıların aylık kirası (" + formatCurrency(data.expectedMonthly || 0) + ") Aralık'a kadar ödenirse geçerlidir; kira değiştikçe güncellenir." : ""}
+        </p>
       </section>
 
       <div className="tax-grid">
@@ -233,9 +365,6 @@ export default function TaxSummary({ token, onFlash }) {
               <ul className="tax-installments">
                 <li><span>1. taksit · Mart {year + 1}</span><strong className="num">{formatCurrency(installment)}</strong></li>
                 <li><span>2. taksit · Temmuz {year + 1}</span><strong className="num">{formatCurrency(due.total - installment)}</strong></li>
-                {year === thisYear ? (
-                  <li className="is-soft"><span>Her ay kenara ayır</span><strong className="num">{formatCurrency(Math.ceil(due.total / 12))}</strong></li>
-                ) : null}
               </ul>
             </div>
             <table className="tax-brackets">
@@ -259,6 +388,9 @@ export default function TaxSummary({ token, onFlash }) {
             </table>
           </div>
         )}
+        {isCurrentYear && !noFiling && gross > 0 ? (
+          <p className="field-hint">Yıl henüz bitmedi: bu bölüm bugüne kadar toplanan kiraya göredir. Yıl sonu tahmini {formatCurrency(yearTax)}.</p>
+        ) : null}
         <p className={"field-hint" + (data.tariffKnown ? "" : " tone-warn")}>
           {data.tariffKnown
             ? year + " gelir vergisi tarifesi (GVK 103, ücret dışı gelirler)."

@@ -40,9 +40,21 @@ function yearRange(year) {
 async function taxReport(year) {
   const { start, end } = yearRange(year);
   const [payments, expenses] = await Promise.all([
-    Payment.find({ date: { $gte: start, $lt: end } }).select('tenant amount').lean(),
-    Expense.find({ date: { $gte: start, $lt: end }, paid: true }).select('category amount').lean(),
+    Payment.find({ date: { $gte: start, $lt: end } }).select('tenant amount date').lean(),
+    Expense.find({ date: { $gte: start, $lt: end }, paid: true }).select('category amount date').lean(),
   ]);
+
+  // Ay ay döküm (Türkiye saatiyle ay): her ayın tahsilatı ve gider kalemleri.
+  const monthOf = (date) => new Date(new Date(date).getTime() + 3 * 3600000).getUTCMonth();
+  const months = Array.from({ length: 12 }, (_, index) => ({ month: index + 1, gross: 0, expenses: {} }));
+  for (const payment of payments) months[monthOf(payment.date)].gross += payment.amount || 0;
+  for (const expense of expenses) {
+    const bucket = months[monthOf(expense.date)].expenses;
+    bucket[expense.category] = (bucket[expense.category] || 0) + (expense.amount || 0);
+  }
+  // Yıl sonu tahmini için: aktif kiracıların aylık kira toplamı.
+  const active = await Tenant.find({ isActive: true, deletedAt: null }).select('rentAmount').lean();
+  const expectedMonthly = active.reduce((sum, tenant) => sum + (tenant.rentAmount || 0), 0);
 
   const byTenant = new Map();
   for (const payment of payments) {
@@ -77,6 +89,8 @@ async function taxReport(year) {
     year,
     gross: Math.round(rows.reduce((sum, row) => sum + row.total, 0) * 100) / 100,
     tenants: rows,
+    months: months.map((item) => ({ ...item, gross: Math.round(item.gross * 100) / 100 })),
+    expectedMonthly,
     expenses: [...byCategory.entries()]
       .map(([category, total]) => ({ category, label: categoryLabel(category), total: Math.round(total * 100) / 100 }))
       .sort((a, b) => b.total - a.total),

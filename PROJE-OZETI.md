@@ -121,6 +121,7 @@ Her madde: **istek → yapılan → PR**. Hepsi `master`'a birleştirildi.
 19. **Vergi özeti, gece saat farkı, takvimde günün toplamı, Özet'in yenilenmesi, Borsa'nın kaldırılıp yerine Depozito.** → Raporlar › Vergi özeti; `TZ=Europe/Istanbul`; seçili günün beklenen toplamı (ödendikçe düşer); yeni Özet düzeni; Borsa tamamen kaldırıldı (veritabanındaki eski kayıtlar pasif kalır), Depozito sayfası (Alındı/Alınmadı/kısmi, arşivde iade, Kiracılar ile bütünleşik). Güvenlik yamaları: Next.js 16.4.6, mongoose 9.13. (PR #11)
 20. **2026 istisnası ve depozitosuz kiracılar.** → 2026 konut kira istisnası 58.000 TL; Depozito'da işaretlenmemiş kiracı "Depozitosuz" (kırmızı değil, toplama girmez). (PR #12)
 21. **Devlete ödenecek vergi.** → Vergi özetinde ayrı bölüm: dilimli gelir vergisi, taksitler, yöntem seçimi. (PR #13)
+23. **Vergi: ay ay pay ve ödeme takvimi.** → Her ayın vergisi = ayın kirası × yılın etkin oranı (bu yıl için aktif kiralarla yıl sonu tahmini); Mart beyanı/Temmuz taksiti takvimi ve kalan gün; Nisan'dan itibaren varsayılan yıl bu yıl. (PR #13)
 22. **Gider notlarında ay özeti.** → Üstte seçili ayın toplamı, geçen aya göre fark, en çok giden alan, alanlara göre dağılım (dokununca süzer), en büyük 5 harcama. Kayda "alan" eklendi (otomatik tahmin; eski kayıtlar başlıktan tahmin edilir). (PR #13)
 
 ### Açık kalanlar / canlıda kontrol edilecekler
