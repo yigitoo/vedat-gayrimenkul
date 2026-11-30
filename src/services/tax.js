@@ -3,8 +3,9 @@ const Expense = require('../models/expense');
 const Tenant = require('../models/tenant');
 const { categoryLabel } = require('../utils/categories');
 
-/* Kira geliri vergi özeti (konut). Nakit esası: yıl içinde TAHSİL EDİLEN
-   kira (ödeme tarihi o yıl içinde) toplanır. Hesap istemcide yapılır ki
+/* Kira geliri vergi özeti (konut). Kira, Ödemeler/Takvim'de hangi ayın
+   kirası olarak işaretlendiyse o aya ve yıla yazılır (ödemenin dönemi,
+   ödeme günü değil): Aralık kirası Ocak'ta ödense de Aralık'a sayılır. Hesap istemcide yapılır ki
    istisna tutarı ve indirilecek gider kalemleri ekranda değiştirilebilsin.
    Bilinen istisna tutarları (GVK 21): gelir yılına göre. Listede olmayan
    yıl için null döner; ekran kullanıcıdan teyit ister. */
@@ -40,14 +41,17 @@ function yearRange(year) {
 async function taxReport(year) {
   const { start, end } = yearRange(year);
   const [payments, expenses] = await Promise.all([
-    Payment.find({ date: { $gte: start, $lt: end } }).select('tenant amount date').lean(),
+    Payment.find({ year }).select('tenant amount month').lean(),
     Expense.find({ date: { $gte: start, $lt: end }, paid: true }).select('category amount date').lean(),
   ]);
 
-  // Ay ay döküm (Türkiye saatiyle ay): her ayın tahsilatı ve gider kalemleri.
+  // Ay ay döküm: kira işaretlendiği aya, gider tarihinin ayına (TR saati).
   const monthOf = (date) => new Date(new Date(date).getTime() + 3 * 3600000).getUTCMonth();
   const months = Array.from({ length: 12 }, (_, index) => ({ month: index + 1, gross: 0, expenses: {} }));
-  for (const payment of payments) months[monthOf(payment.date)].gross += payment.amount || 0;
+  for (const payment of payments) {
+    const index = Number(payment.month) - 1;
+    if (index >= 0 && index < 12) months[index].gross += payment.amount || 0;
+  }
   for (const expense of expenses) {
     const bucket = months[monthOf(expense.date)].expenses;
     bucket[expense.category] = (bucket[expense.category] || 0) + (expense.amount || 0);

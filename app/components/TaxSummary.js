@@ -5,7 +5,7 @@ import { Bank, CalendarCheck, CaretLeft, CaretRight, CheckCircle, Info, Receipt,
 import { apiRequest, formatCurrency, isPrivate, parseMoney } from "../lib/client";
 import { incomeTax, rentTax } from "../lib/tax";
 
-/* Kira geliri vergi özeti (konut, nakit esası). Yıl içinde tahsil edilen
+/* Kira geliri vergi özeti (konut). Takvimde o yılın aylarına işaretlenen
    kira → istisna düşülür → götürü gider (%15) ile gerçek gider karşılaştırılır.
    Gerçek giderde istisnaya düşen pay indirilemez (gider × vergiye tabi kısım
    / brüt). Hesap bilgilendirme amaçlıdır; beyan öncesi mali müşavire teyit
@@ -117,11 +117,12 @@ export default function TaxSummary({ token, onFlash }) {
   const isCurrentYear = year === thisYear;
   const lastMonth = isCurrentYear ? today.month : 12;
   const monthGross = (data.months || []).map((item) => item.gross);
-  const thisMonthGross = isCurrentYear ? monthGross[today.month - 1] || 0 : 0;
 
   // Yıl sonu tahmini (bu yıl): kalan aylar aktif kiralarla dolar.
+  // Bu ay ve sonrası: her ay aktif kira toplamına tamamlanır (önceden
+  // ödenmiş aylar fazlasıyla sayılmaz).
   const projectedGross = isCurrentYear
-    ? gross + Math.max((data.expectedMonthly || 0) - thisMonthGross, 0) + (data.expectedMonthly || 0) * (12 - today.month)
+    ? gross + monthGross.slice(today.month - 1).reduce((sum, value) => sum + Math.max((data.expectedMonthly || 0) - (value || 0), 0), 0)
     : gross;
   const projected = isCurrentYear ? rentTax({ gross: projectedGross, deductibleExpenses: realTotal, ...taxArgs }) : { tax: due.total };
   const yearTax = projected.tax;
@@ -130,7 +131,8 @@ export default function TaxSummary({ token, onFlash }) {
   // Ay ay vergi payı: ayın kirası × yılın etkin oranı.
   let running = 0;
   const monthRows = (data.months || []).map((item) => {
-    const future = item.month > lastMonth;
+    // Gelecek ay: henüz gelmedi ve önceden ödenmiş kira yok.
+    const future = item.month > lastMonth && !item.gross;
     const monthTax = future ? 0 : Math.round(item.gross * yearRate * 100) / 100;
     running += monthTax;
     return { ...item, future, monthTax, cumTax: running };
@@ -160,7 +162,7 @@ export default function TaxSummary({ token, onFlash }) {
         <div>
           <span className="eyebrow">Brüt kira geliri · {year}</span>
           <strong className="tax-hero-value num">{formatCurrency(gross)}</strong>
-          <span className="tax-hero-sub">{data.tenants.length} kiracıdan tahsil edilen (ödeme tarihine göre)</span>
+          <span className="tax-hero-sub">{data.tenants.length} kiracıdan tahsil edilen (takvimde işaretlenen aylara göre)</span>
         </div>
         {yearTax <= 0 && gross > 0 ? (
           <p className="tax-verdict is-ok"><CheckCircle weight="fill" />Gelir istisna tutarının altında: yalnız konut kirası varsa beyan gerekmez.</p>
@@ -261,7 +263,8 @@ export default function TaxSummary({ token, onFlash }) {
           </table>
         </div>
         <p className="field-hint">
-          Her ayın vergisi = o ay topladığın kira × yılın vergi oranı ({pct(yearRate * 100)}). Ayların toplamı yıllık vergiye eşittir;
+          Kira, takvimde hangi aya işaretlendiyse o aya yazılır (Aralık kirası Ocak'ta ödense de Aralık'ta görünür).
+          Her ayın vergisi = o ayın kirası × yılın vergi oranı ({pct(yearRate * 100)}). Ayların toplamı yıllık vergiye eşittir;
           bu tutarları her ay kenara ayırırsan Mart ve Temmuz {year + 1}'de ödeme hazır olur.
           {isCurrentYear ? " Yıl bitmediği için oran tahminidir: aktif kiracıların aylık kirası (" + formatCurrency(data.expectedMonthly || 0) + ") Aralık'a kadar ödenirse geçerlidir; kira değiştikçe güncellenir." : ""}
         </p>
