@@ -84,6 +84,14 @@ module.exports = async (req, res) => {
     const wantsExcel = ['xlsx', 'excel'].includes(String(req.query.format || '').toLowerCase());
     const scope = isFull(req.query) ? 'full' : String(req.query.scope || 'range');
 
+    if (scope === 'tax') {
+      const year = Number(req.query.year);
+      if (!Number.isInteger(year) || year < 2000 || year > 2100) {
+        return res.status(400).json({ error: 'Geçersiz yıl.' });
+      }
+      return res.status(200).json(await require('../services/tax').taxReport(year));
+    }
+
     if (scope === 'full') {
       const { month, year } = parsePeriod(req.query);
       const report = await fullMonthReport(month, year);

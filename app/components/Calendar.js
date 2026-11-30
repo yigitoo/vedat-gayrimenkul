@@ -137,6 +137,12 @@ export default function CalendarBoard({
   const todayDay =
     today.getFullYear() === period.year && today.getMonth() + 1 === period.month ? today.getDate() : 0;
   const selectedEvents = events.filter((event) => event.day === selectedDay);
+  // Seçili günün kira toplamı: ödenmemiş olanların kalanı "beklenen"; ödenen
+  // satır yeşile dönünce buradan düşer ve "tahsil edildi"ye geçer.
+  const dayRents = selectedEvents.filter((event) => event.kind === "rent");
+  const dayExpected = dayRents.filter((event) => !event.paid).reduce((sum, event) => sum + (event.amount || 0), 0);
+  const dayCollected = dayRents.filter((event) => event.paid).reduce((sum, event) => sum + (event.amount || 0), 0);
+  const dayOpen = dayRents.filter((event) => !event.paid).length;
   const selectedDate = new Date(period.year, period.month - 1, selectedDay, 12);
 
   const dayGroups = useMemo(() => {
@@ -294,6 +300,20 @@ export default function CalendarBoard({
                 ) : null}
               </div>
             ))}
+            {dayRents.length ? (
+              <div className={"cal-day-total" + (dayExpected === 0 ? " is-done" : "")} aria-live="polite">
+                <span className="cal-day-total-label">
+                  {dayExpected === 0 ? <CheckCircle weight="fill" /> : null}
+                  {dayExpected === 0 ? "Günün kirası tahsil edildi" : "Günün beklenen toplamı"}
+                </span>
+                <strong className="num">{formatCurrency(dayExpected === 0 ? dayCollected : dayExpected)}</strong>
+                <small className="num">
+                  {dayExpected === 0
+                    ? dayRents.length + " kiracı"
+                    : dayOpen + " kiracı bekleniyor" + (dayCollected ? " · " + formatCurrency(dayCollected) + " tahsil edildi" : "")}
+                </small>
+              </div>
+            ) : null}
           </div>
         ) : (
           <div className="empty">

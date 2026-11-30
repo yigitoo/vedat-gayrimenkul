@@ -1,4 +1,6 @@
 require('dotenv').config();
+// Tarih hesapları Türkiye saatine göre (bkz. pages/api/[...route].js).
+process.env.TZ = process.env.TIMEZONE || 'Europe/Istanbul';
 
 const { Telegraf, Scenes, session } = require('telegraf');
 const connectDB = require('./db');

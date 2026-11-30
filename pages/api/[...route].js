@@ -1,3 +1,8 @@
+/* Saat dilimi: sunucu (Vercel) UTC'de çalışır. "Bugün", ay başı, son gün gibi
+   yerel saatle yapılan hesaplar Türkiye saatine göre olsun; yoksa 00:00–03:00
+   arasında tarih bir gün geride kalıyordu. Node TZ değişikliğini anında alır. */
+process.env.TZ = process.env.TIMEZONE || 'Europe/Istanbul';
+
 /* Tek yönlendirici. Vercel her API dosyasını ayrı bir fonksiyon sayıyor ve
    Hobby planında sınır 12; rotalar burada toplanınca tek fonksiyon kalıyor.
    İşleyiciler tembel yükleniyor, böylece bir istek yalnız ihtiyacı olan
@@ -7,6 +12,7 @@ const routes = {
   cron: () => require('../../src/api/cron'),
   dashboard: () => require('../../src/api/dashboard'),
   deferments: () => require('../../src/api/deferments'),
+  deposits: () => require('../../src/api/deposits'),
   dues: () => require('../../src/api/dues'),
   expenses: () => require('../../src/api/expenses'),
   ledger: () => require('../../src/api/ledger'),
@@ -17,7 +23,6 @@ const routes = {
   'rent-increases': () => require('../../src/api/rent-increases'),
   session: () => require('../../src/api/session'),
   settings: () => require('../../src/api/settings'),
-  stocks: () => require('../../src/api/stocks'),
   'set-webhook': () => require('../../src/api/set-webhook'),
   tenants: () => require('../../src/api/tenants'),
   todos: () => require('../../src/api/todos'),

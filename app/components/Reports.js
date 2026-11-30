@@ -14,6 +14,7 @@ import {
 } from "@phosphor-icons/react";
 import { BarList, TrendChart } from "./Charts";
 import DateRangePicker from "./DateRangePicker";
+import TaxSummary from "./TaxSummary";
 import { downloadCsv, formatCurrency, formatDate } from "../lib/client";
 
 const BUS_SPANS = [
@@ -1005,7 +1006,7 @@ export default function ReportsView(props) {
     <>
       <div className="mode-switch">
         <div className="filters glass glass--chip" role="group" aria-label="Rapor türü">
-          {[["range", "Kira dönemi"], ["annual", "Kira yıllık"], ["bus", "Otobüs"], ["combined", "Genel"]].map(([key, label]) => (
+          {[["range", "Kira dönemi"], ["annual", "Kira yıllık"], ["tax", "Vergi özeti"], ["bus", "Otobüs"], ["combined", "Genel"]].map(([key, label]) => (
             <button
               key={key}
               type="button"
@@ -1019,7 +1020,8 @@ export default function ReportsView(props) {
         </div>
       </div>
 
-      {mode === "annual" ? <AnnualView {...props} />
+      {mode === "tax" ? <TaxSummary token={props.token} onFlash={props.onFlash} />
+        : mode === "annual" ? <AnnualView {...props} />
         : mode === "bus" ? <BusReportView {...props} />
           : mode === "combined" ? <CombinedView {...props} />
             : <RangeView {...props} />}

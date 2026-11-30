@@ -18,7 +18,7 @@ Tek kullanıcılı, Türkçe bir kira takip paneli. Üç parça aynı veritaban�
 | **Web paneli (PWA)** | Telefona kurulabilen, çevrimdışı da açılabilen yönetim paneli | `app/` (Next.js), `styles.css` |
 | **API** | Panelin konuştuğu sunucu uçları | `pages/api/[...route].js` → `src/api/*.js` |
 | **Telegram botu** | Ödeme girme, kiracı ekleme, özet ve hatırlatma mesajları | `src/index.js`, `src/commands/`, `src/scenes/` |
-| **Zamanlanmış görevler (cron)** | Hatırlatmalar, aylık rapor, TÜFE, borsa fiyatları | `src/api/cron.js`, `vercel.json` |
+| **Zamanlanmış görevler (cron)** | Hatırlatmalar, aylık rapor, TÜFE ve zam kontrolü | `src/api/cron.js`, `vercel.json` |
 
 ### 1.2 Teknolojiler
 - **Next.js 16** (App Router) + **React 19**, düz CSS (`styles.css`, katmanlı; tasarım kuralları `docs/tasarim-sistemi.md`)
@@ -26,7 +26,7 @@ Tek kullanıcılı, Türkçe bir kira takip paneli. Üç parça aynı veritaban�
 - **Telegraf 4** (Telegram botu)
 - **pdfkit** (PDF raporları, gömülü Inter yazı tipi), **exceljs** (Excel dışa aktarım)
 - **nodemailer 10** (e-posta: giriş kodu, aylık rapor)
-- **dayjs**, **node-cron**, ikonlar **@phosphor-icons/react**
+- **dayjs**, **node-cron**, ikonlar **@phosphor-icons/react** · Next.js 16.4.6, mongoose 9.13
 - Barındırma: **Vercel** (Hobby). Tüm API'ler tek işlevde toplanır (Hobby'de işlev sayısı sınırı yüzünden): `pages/api/[...route].js`.
 
 ### 1.3 Ekranlar (panel)
@@ -34,16 +34,16 @@ Menü grupları: **Genel, Kira, İşletme, Planlama** + Ayarlar. Adres: `?ekran=
 
 | Ekran | Adres | Özet |
 |---|---|---|
-| Özet | `ozet` | Tahsilat oranı, açık bakiye, net gelir, gündem, zam önerileri |
-| Takvim | `takvim` | Ay/ajanda; üstte özet (beklenen, tahsil edilen, kalan, **geciken kira sayısı**, net) + yüzdeli tahsilat çizgisi |
+| Özet | `ozet` | Dönem tahsilatı (büyük rakam + ilerleme), açık bakiye/net gelir/depozito, durum kartları, bekleyen kiralar, gündem, son ödemeler |
+| Takvim | `takvim` | Ay/ajanda; üstte özet (beklenen, tahsil edilen, kalan, **geciken kira sayısı**, net) + yüzdeli tahsilat çizgisi; seçili günün altında **günün beklenen toplamı** (ödendikçe düşer) |
 | Ödemeler | `odemeler` | 3 sekme: **Yıl tablosu** (kiracı × 12 kutu, Toplu düzelt), **Dönem defteri**, **Günlük tahsilat** (varsayılan) |
 | Kiracılar | `kiracilar` | Kiracı dosyası, arşiv, silinenler (15 gün), zam önerileri |
 | Aidat | `aidat` | Aidat kalemleri × 12 ay |
 | Otobüs | `otobus` | Hat defteri: günlük hasılat, mazot, yövmiye |
 | Gider notları | `gidernotlari` | Bağımsız harcamalar |
-| **Borsa** | `borsa` | Hisse kağıtları, lot, ortalama maliyet, güncel fiyat, portföy |
+| **Depozito** | `depozito` | Kiracı başına depozito: Alındı / Alınmadı / kısmi tutar; arşivde iade |
 | Yapılacaklar | `yapilacaklar` | Takvime not, geri sayım |
-| Raporlar | `raporlar` | Aylık/yıllık rapor, PDF/Excel |
+| Raporlar | `raporlar` | Aylık/yıllık rapor, PDF/Excel, **Vergi özeti** (kira geliri beyanı) |
 | Akış | `akis` | Son kayıtlar, bildirim geçmişi |
 | Ayarlar | `ayarlar` | Bildirimler, TÜFE oranları, oturum |
 
@@ -51,12 +51,12 @@ Menü grupları: **Genel, Kira, İşletme, Planlama** + Ayarlar. Adres: `?ekran=
 `tenant` (kiracı, kira geçmişi `rentHistory`, ertelemeler, zam "şimdilik geç" kayıtları, arşiv/silme) ·
 `payment` (kiracı, ay, yıl, tutar, tarih, kaynak: web/telegram/system) ·
 `expense`, `recurrence` (düzenli gider/aidat), `ledgerEntry`, `bus`, `busDay`, `todo`,
-`notification`, `setting`, `loginOtp`, `cpiRate` (TÜFE oranları), **`stock`** (kağıt: kod, ad, logo, web adresi, alım/satış satırları, son fiyat).
+`notification`, `setting`, `loginOtp`, `cpiRate` (TÜFE oranları). Kiracıda depozito alanları: `deposit` (tutar), `depositReceived` (alınan), `depositReturnedAt` (iade).
 
 ### 1.5 API uçları (`/api/...`)
 `dashboard`, `payments` (`?scope=year`, `?scope=today`, toplu düzelt `bulk`), `tenants`, `rent-increases`,
 `deferments`, `dues`, `expenses`, `recurrences`, `ledger`, `bus`, `todos`, `reports`, `notifications`,
-`settings`, `session` (giriş), **`stocks`** (`?action=refresh`, `?id&action=trade`), `webhook` (Telegram), `cron`.
+`settings`, `session` (giriş), **`deposits`**, `reports?scope=tax`, `webhook` (Telegram), `cron`.
 
 ### 1.6 Önemli iş kuralları
 - **Beklenen kira** her ay için kira geçmişinden bulunur (`src/utils/rentSchedule.js` → `rentAtMonth`). Zam o tarihten sonrasına işler, eski aylar eski tutarda kalır. "Düzeltme" ise tutarı baştan beri öyleymiş gibi yazar.
@@ -65,13 +65,14 @@ Menü grupları: **Genel, Kira, İşletme, Planlama** + Ayarlar. Adres: `?ekran=
 - **TÜFE:** `src/services/cpi.js`; her sabah TCMB ve ersindogan.av.tr'den çekilir (her ayın 3'ünden sonra), Ayarlar'dan elle de girilebilir.
 - **Günlük tahsilat:** son günü bugün olanlar + eksik ödenenler + bugün eklenen kiracılar; altta gecikenler (geçen yıl dahil). Ay tam ödenince listeden düşer.
 - **Toplu düzelt:** seçilen ayların eski kayıtlarını silip tek tutarla yeniden yazar; istenirse kirayı "düzeltme" olarak günceller (sarı/eksik görünen aylar yeşile döner).
-- **Borsa:** ortalama = lot ağırlıklı ortalama maliyet (satış ortalamayı değiştirmez). Güncel fiyat **Yahoo Finance** grafik verisinden (BIST kodu `.IS` ekiyle, ör. `THYAO.IS`); çekilemezse elle girilir. Logo sırası: elle bağlantı → şirket sitesinin `apple-touch-icon` → Google simge servisi → DuckDuckGo → kodun harfleri (116 kağıt için web adresi hazır: `app/lib/stockLogos.js`).
+- **Depozito:** tutar girilmemişse 1 aylık kira varsayılır. Durum alınan tutardan hesaplanır (0 → Alınmadı, tamamı → Alındı, arası → Kısmi). Kiracı arşivlenince Depozito'da Arşiv'e geçer, iade işaretlenir; silinen kiracı listeden çıkar.
+- **Vergi özeti (Raporlar):** konut kirası, nakit esası (ödeme tarihi o yıl). Brüt − istisna = vergiye tabi gelir; götürü gider %15 ile gerçek gider (istisnaya düşen pay indirilemez) karşılaştırılır. Bilinen istisnalar: 2023 21.000, 2024 33.000, 2025 47.000 TL; listede olmayan yıl için ekranda girilir. Bilgilendirme amaçlıdır.
+- **Saat dilimi:** sunucu UTC'de; API yönlendiricisi ve bot başında `TZ=Europe/Istanbul` ayarlanır (gece 00:00–03:00 kayması giderildi).
 
 ### 1.7 Zamanlanmış görevler (`vercel.json`)
 | Zaman (UTC) | Türkiye | Görev |
 |---|---|---|
-| `0 6 * * *` | her gün 09:00 | Düzenli giderler, ödeme hatırlatmaları, günlük/aylık özet, ayın 1'inde PDF'li aylık rapor e-postası, 15 günü dolan silinenlerin temizliği, TÜFE + zam kontrolü, eldeki kağıtların fiyatı |
-| `5 15 * * 1-5` | hafta içi 18:05–19:00 | Yalnız borsa: eldeki kağıtların kapanış fiyatı (hafta sonu atlanır) |
+| `0 6 * * *` | her gün 09:00 | Düzenli giderler, ödeme hatırlatmaları, günlük/aylık özet, ayın 1'inde PDF'li aylık rapor e-postası, 15 günü dolan silinenlerin temizliği, TÜFE + zam kontrolü |
 
 Cron uçları `CRON_SECRET` ile korunur.
 
@@ -116,10 +117,11 @@ Her madde: **istek → yapılan → PR**. Hepsi `master`'a birleştirildi.
 16. **Hafta içi borsa kapanışına yakın gün sonu fiyatı; logolar bulunamazsa internetten.** → Hafta içi 18:05–19:00 ayrı görev; logo önce şirket sitesinden. **PR #9**
 17. **Son kontrol ve birleştirme.** → Tüm sınamalar ve 40 ekranlık tarama temiz; otomatik fiyat çekme yalnız eldeki kağıtlar; tasarım belgesi güncellendi. **PR #10**
 
+18. **Proje özeti metni** istendi → bu dosya. Depo herkese açık olduğu için kiracı adı ve tutarlar çıkarıldı. **PR #11**
+19. **Vergi özeti, gece saat farkı, takvimde günün toplamı, Özet'in yenilenmesi, Borsa'nın kaldırılıp yerine Depozito.** → Raporlar › Vergi özeti; `TZ=Europe/Istanbul`; seçili günün beklenen toplamı (ödendikçe düşer); yeni Özet düzeni; Borsa tamamen kaldırıldı (veritabanındaki eski kayıtlar pasif kalır), Depozito sayfası (Alındı/Alınmadı/kısmi, arşivde iade, Kiracılar ile bütünleşik). Güvenlik yamaları: Next.js 16.4.6, mongoose 9.13. (PR #11)
+
 ### Açık kalanlar / canlıda kontrol edilecekler
-- Borsa'da **"Fiyatları güncelle"**: fiyatlar Yahoo'dan gelmeli (geliştirme ortamının interneti bu siteye kapalıydı, canlıda doğrulanmadı).
-- **Logolar** şirket sitelerinden gelmeli (aynı sebeple canlıda doğrulanmadı).
 - Kirası yanlış girilmiş kiracı için Toplu düzelt (doğru tutar, "düzelt" işaretli, son ay boş) → son aya dokununca zam penceresi.
-- Hafta içi akşam fiyat görevinin ilk çalışması (Borsa'daki "Fiyatlar" saati akşamı göstermeli).
 - Depoda eskimiş iki Dependabot PR'ı açık: **#1** (node-cron), **#2** (nodemailer). Projede zaten daha yeni sürümler var; kapatılabilir.
-- Bilinen küçük konu: sunucu UTC saatinde; Türkiye saatiyle 00:00–03:00 arasında "bugün" bir önceki gün gibi görünebilir.
+- 2026 gelir yılı konut kira istisnası tutarı uygulamada kayıtlı değil; resmî tutar teyit edilip eklenmeli.
+- Kalan bağımlılık uyarısı: exceljs içindeki uuid (orta önem, kullanılmayan fonksiyon); düzeltmesi exceljs'i eski sürüme düşürmek olduğundan bırakıldı.
