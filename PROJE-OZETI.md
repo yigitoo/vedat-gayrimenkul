@@ -40,7 +40,7 @@ Menü grupları: **Genel, Kira, İşletme, Planlama** + Ayarlar. Adres: `?ekran=
 | Kiracılar | `kiracilar` | Kiracı dosyası, arşiv, silinenler (15 gün), zam önerileri |
 | Aidat | `aidat` | Aidat kalemleri × 12 ay |
 | Otobüs | `otobus` | Hat defteri: günlük hasılat, mazot, yövmiye |
-| Gider notları | `gidernotlari` | Bağımsız harcamalar |
+| Gider notları | `gidernotlari` | Bağımsız harcamalar; üstte ay özeti (nereye gitti, en büyük 5 harcama), alan (otomatik tahmin) |
 | **Depozito** | `depozito` | Kiracı başına depozito: Alındı / Alınmadı / kısmi tutar / Depozitosuz (işaretlenmemiş); arşivde iade |
 | Yapılacaklar | `yapilacaklar` | Takvime not, geri sayım |
 | Raporlar | `raporlar` | Aylık/yıllık rapor, PDF/Excel, **Vergi özeti** (kira geliri beyanı) |
@@ -121,6 +121,7 @@ Her madde: **istek → yapılan → PR**. Hepsi `master`'a birleştirildi.
 19. **Vergi özeti, gece saat farkı, takvimde günün toplamı, Özet'in yenilenmesi, Borsa'nın kaldırılıp yerine Depozito.** → Raporlar › Vergi özeti; `TZ=Europe/Istanbul`; seçili günün beklenen toplamı (ödendikçe düşer); yeni Özet düzeni; Borsa tamamen kaldırıldı (veritabanındaki eski kayıtlar pasif kalır), Depozito sayfası (Alındı/Alınmadı/kısmi, arşivde iade, Kiracılar ile bütünleşik). Güvenlik yamaları: Next.js 16.4.6, mongoose 9.13. (PR #11)
 20. **2026 istisnası ve depozitosuz kiracılar.** → 2026 konut kira istisnası 58.000 TL; Depozito'da işaretlenmemiş kiracı "Depozitosuz" (kırmızı değil, toplama girmez). (PR #12)
 21. **Devlete ödenecek vergi.** → Vergi özetinde ayrı bölüm: dilimli gelir vergisi, taksitler, yöntem seçimi. (PR #13)
+22. **Gider notlarında ay özeti.** → Üstte seçili ayın toplamı, geçen aya göre fark, en çok giden alan, alanlara göre dağılım (dokununca süzer), en büyük 5 harcama. Kayda "alan" eklendi (otomatik tahmin; eski kayıtlar başlıktan tahmin edilir). (PR #13)
 
 ### Açık kalanlar / canlıda kontrol edilecekler
 - Kirası yanlış girilmiş kiracı için Toplu düzelt (doğru tutar, "düzelt" işaretli, son ay boş) → son aya dokununca zam penceresi.

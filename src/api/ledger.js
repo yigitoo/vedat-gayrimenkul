@@ -6,6 +6,9 @@ const LedgerEntry = require('../models/ledgerEntry');
 const { requireWebAuth } = require('../utils/webAuth');
 const { requireMoney } = require('../utils/money');
 
+// app/lib/ledgerCategories.js ile aynı anahtarlar.
+const LEDGER_CATEGORY_KEYS = ['market', 'yemek', 'arac', 'ulasim', 'fatura', 'saglik', 'ev', 'resmi', 'kisisel', 'diger'];
+
 function serializeEntry(entry) {
   return {
     id: entry._id.toString(),
@@ -15,6 +18,7 @@ function serializeEntry(entry) {
     month: entry.month,
     year: entry.year,
     note: entry.note || '',
+    category: entry.category || '',
     createdAt: entry.createdAt ? new Date(entry.createdAt).toISOString() : null,
   };
 }
@@ -43,6 +47,7 @@ function parseEntryInput(body = {}) {
     amount: requireMoney(body.amount, 'expense'),
     ...parseDay(body.date),
     note: String(body.note || '').trim().slice(0, 240),
+    category: LEDGER_CATEGORY_KEYS.includes(body.category) ? body.category : '',
   };
 }
 
