@@ -66,7 +66,7 @@ Menü grupları: **Genel, Kira, İşletme, Planlama** + Ayarlar. Adres: `?ekran=
 - **Günlük tahsilat:** son günü bugün olanlar + eksik ödenenler + bugün eklenen kiracılar; altta gecikenler (geçen yıl dahil). Ay tam ödenince listeden düşer.
 - **Toplu düzelt:** seçilen ayların eski kayıtlarını silip tek tutarla yeniden yazar; istenirse kirayı "düzeltme" olarak günceller (sarı/eksik görünen aylar yeşile döner).
 - **Depozito:** tutar girilmemişse 1 aylık kira varsayılır. Durum alınan tutardan hesaplanır (0 → Alınmadı, tamamı → Alındı, arası → Kısmi). Kiracı arşivlenince Depozito'da Arşiv'e geçer, iade işaretlenir; silinen kiracı listeden çıkar.
-- **Vergi özeti (Raporlar):** konut kirası, nakit esası (ödeme tarihi o yıl). Brüt − istisna = vergiye tabi gelir; götürü gider %15 ile gerçek gider (istisnaya düşen pay indirilemez) karşılaştırılır. Bilinen istisnalar: 2023 21.000, 2024 33.000, 2025 47.000 TL; listede olmayan yıl için ekranda girilir. Bilgilendirme amaçlıdır.
+- **Vergi özeti (Raporlar):** konut kirası, nakit esası (ödeme tarihi o yıl). Brüt − istisna = vergiye tabi gelir; götürü gider %15 ile gerçek gider (istisnaya düşen pay indirilemez) karşılaştırılır. Bilinen istisnalar: 2023 21.000, 2024 33.000, 2025 47.000, 2026 58.000 TL; listede olmayan yıl için ekranda girilir. Bilgilendirme amaçlıdır.
 - **Saat dilimi:** sunucu UTC'de; API yönlendiricisi ve bot başında `TZ=Europe/Istanbul` ayarlanır (gece 00:00–03:00 kayması giderildi).
 
 ### 1.7 Zamanlanmış görevler (`vercel.json`)
@@ -123,5 +123,4 @@ Her madde: **istek → yapılan → PR**. Hepsi `master`'a birleştirildi.
 ### Açık kalanlar / canlıda kontrol edilecekler
 - Kirası yanlış girilmiş kiracı için Toplu düzelt (doğru tutar, "düzelt" işaretli, son ay boş) → son aya dokununca zam penceresi.
 - Depoda eskimiş iki Dependabot PR'ı açık: **#1** (node-cron), **#2** (nodemailer). Projede zaten daha yeni sürümler var; kapatılabilir.
-- 2026 gelir yılı konut kira istisnası tutarı uygulamada kayıtlı değil; resmî tutar teyit edilip eklenmeli.
 - Kalan bağımlılık uyarısı: exceljs içindeki uuid (orta önem, kullanılmayan fonksiyon); düzeltmesi exceljs'i eski sürüme düşürmek olduğundan bırakıldı.

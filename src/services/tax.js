@@ -8,7 +8,7 @@ const { categoryLabel } = require('../utils/categories');
    istisna tutarı ve indirilecek gider kalemleri ekranda değiştirilebilsin.
    Bilinen istisna tutarları (GVK 21): gelir yılına göre. Listede olmayan
    yıl için null döner; ekran kullanıcıdan teyit ister. */
-const EXEMPTIONS = { 2023: 21000, 2024: 33000, 2025: 47000 };
+const EXEMPTIONS = { 2023: 21000, 2024: 33000, 2025: 47000, 2026: 58000 };
 const LUMP_RATE = 0.15;
 // Gerçek gider yönteminde varsayılan olarak indirilen kalemler (değiştirilebilir).
 const DEFAULT_DEDUCTIBLE = ['tamir', 'vergi', 'sigorta', 'komisyon'];
