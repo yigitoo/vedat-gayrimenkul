@@ -12,6 +12,9 @@ const tenantSchema = new Schema({
   contractStart: { type: Date, default: null },
   contractEnd: { type: Date, default: null },
   deposit: { type: Number, default: 0, min: 0 },
+  // Depozito takibi: alınan tutar (kısmi olabilir) ve arşivde iade tarihi.
+  depositReceived: { type: Number, default: 0, min: 0 },
+  depositReturnedAt: { type: Date, default: null },
   increaseRate: { type: Number, default: 0, min: 0, max: 200 },
   notes: { type: String, default: '', trim: true },
 

@@ -1,0 +1,127 @@
+# Vedat Gayrimenkul · Kira Takip — Proje özeti
+
+Bu metin iki bölümden oluşur: **1) Uygulamanın altyapısı**, **2) Bu sohbette yapılanların geçmişi**.
+Başka bir yapay zekâya ya da geliştiriciye projeyi devretmek için olduğu gibi kopyalanabilir.
+Şifre, anahtar ve e-posta gibi gizli değerler bilerek yazılmadı; yalnız ayar adları var.
+
+Depo: `github.com/yigitoo/vedat-gayrimenkul` (ana dal: `master`) · Yayın: Vercel
+
+---
+
+## 1. Altyapı
+
+### 1.1 Genel yapı
+Tek kullanıcılı, Türkçe bir kira takip paneli. Üç parça aynı veritabanını kullanır:
+
+| Parça | Ne yapar | Nerede |
+|---|---|---|
+| **Web paneli (PWA)** | Telefona kurulabilen, çevrimdışı da açılabilen yönetim paneli | `app/` (Next.js), `styles.css` |
+| **API** | Panelin konuştuğu sunucu uçları | `pages/api/[...route].js` → `src/api/*.js` |
+| **Telegram botu** | Ödeme girme, kiracı ekleme, özet ve hatırlatma mesajları | `src/index.js`, `src/commands/`, `src/scenes/` |
+| **Zamanlanmış görevler (cron)** | Hatırlatmalar, aylık rapor, TÜFE ve zam kontrolü | `src/api/cron.js`, `vercel.json` |
+
+### 1.2 Teknolojiler
+- **Next.js 16** (App Router) + **React 19**, düz CSS (`styles.css`, katmanlı; tasarım kuralları `docs/tasarim-sistemi.md`)
+- **MongoDB** + **Mongoose 9**
+- **Telegraf 4** (Telegram botu)
+- **pdfkit** (PDF raporları, gömülü Inter yazı tipi), **exceljs** (Excel dışa aktarım)
+- **nodemailer 10** (e-posta: giriş kodu, aylık rapor)
+- **dayjs**, **node-cron**, ikonlar **@phosphor-icons/react** · Next.js 16.4.6, mongoose 9.13
+- Barındırma: **Vercel** (Hobby). Tüm API'ler tek işlevde toplanır (Hobby'de işlev sayısı sınırı yüzünden): `pages/api/[...route].js`.
+
+### 1.3 Ekranlar (panel)
+Menü grupları: **Genel, Kira, İşletme, Planlama** + Ayarlar. Adres: `?ekran=<ad>`.
+
+| Ekran | Adres | Özet |
+|---|---|---|
+| Özet | `ozet` | Dönem tahsilatı (büyük rakam + ilerleme), açık bakiye/net gelir/depozito, durum kartları, bekleyen kiralar, gündem, son ödemeler |
+| Takvim | `takvim` | Ay/ajanda; üstte özet (beklenen, tahsil edilen, kalan, **geciken kira sayısı**, net) + yüzdeli tahsilat çizgisi; seçili günün altında **günün beklenen toplamı** (ödendikçe düşer) |
+| Ödemeler | `odemeler` | 3 sekme: **Yıl tablosu** (kiracı × 12 kutu, Toplu düzelt), **Dönem defteri**, **Günlük tahsilat** (varsayılan) |
+| Kiracılar | `kiracilar` | Kiracı dosyası, arşiv, silinenler (15 gün), zam önerileri |
+| Aidat | `aidat` | Aidat kalemleri × 12 ay |
+| Otobüs | `otobus` | Hat defteri: günlük hasılat, mazot, yövmiye |
+| Gider notları | `gidernotlari` | Bağımsız harcamalar |
+| **Depozito** | `depozito` | Kiracı başına depozito: Alındı / Alınmadı / kısmi tutar; arşivde iade |
+| Yapılacaklar | `yapilacaklar` | Takvime not, geri sayım |
+| Raporlar | `raporlar` | Aylık/yıllık rapor, PDF/Excel, **Vergi özeti** (kira geliri beyanı) |
+| Akış | `akis` | Son kayıtlar, bildirim geçmişi |
+| Ayarlar | `ayarlar` | Bildirimler, TÜFE oranları, oturum |
+
+### 1.4 Veri modelleri (`src/models/`)
+`tenant` (kiracı, kira geçmişi `rentHistory`, ertelemeler, zam "şimdilik geç" kayıtları, arşiv/silme) ·
+`payment` (kiracı, ay, yıl, tutar, tarih, kaynak: web/telegram/system) ·
+`expense`, `recurrence` (düzenli gider/aidat), `ledgerEntry`, `bus`, `busDay`, `todo`,
+`notification`, `setting`, `loginOtp`, `cpiRate` (TÜFE oranları). Kiracıda depozito alanları: `deposit` (tutar), `depositReceived` (alınan), `depositReturnedAt` (iade).
+
+### 1.5 API uçları (`/api/...`)
+`dashboard`, `payments` (`?scope=year`, `?scope=today`, toplu düzelt `bulk`), `tenants`, `rent-increases`,
+`deferments`, `dues`, `expenses`, `recurrences`, `ledger`, `bus`, `todos`, `reports`, `notifications`,
+`settings`, `session` (giriş), **`deposits`**, `reports?scope=tax`, `webhook` (Telegram), `cron`.
+
+### 1.6 Önemli iş kuralları
+- **Beklenen kira** her ay için kira geçmişinden bulunur (`src/utils/rentSchedule.js` → `rentAtMonth`). Zam o tarihten sonrasına işler, eski aylar eski tutarda kalır. "Düzeltme" ise tutarı baştan beri öyleymiş gibi yazar.
+- **Kira yılı (zam için):** Sözleşme başlangıcı varsa o; **yoksa yıl tablosunda ilk işaretlenen kutunun ayı.** O kira yılının **12 kutusu dolunca** zam penceresi hemen açılır (kutuya her dokunuşta, geri alıp tekrar işaretlense de). Ayrıca dönüme 30 gün kala da önerilir.
+- **Zam penceresi:** 3 seçenek — **TÜFE tavsiyesi** (önceki ayın 12 aylık ortalama TÜFE'si, TBK 344 tavanı), **Elle yeni fiyat** (isteğe bağlı oran hesaplayıcı), **Kiracı çıkıyor → arşive gönder**. "Bekle" öneriyi beklemede bırakır. Onaylanınca yeni kira sonraki 12 aya işlenir.
+- **TÜFE:** `src/services/cpi.js`; her sabah TCMB ve ersindogan.av.tr'den çekilir (her ayın 3'ünden sonra), Ayarlar'dan elle de girilebilir.
+- **Günlük tahsilat:** son günü bugün olanlar + eksik ödenenler + bugün eklenen kiracılar; altta gecikenler (geçen yıl dahil). Ay tam ödenince listeden düşer.
+- **Toplu düzelt:** seçilen ayların eski kayıtlarını silip tek tutarla yeniden yazar; istenirse kirayı "düzeltme" olarak günceller (sarı/eksik görünen aylar yeşile döner).
+- **Depozito:** tutar girilmemişse 1 aylık kira varsayılır. Durum alınan tutardan hesaplanır (0 → Alınmadı, tamamı → Alındı, arası → Kısmi). Kiracı arşivlenince Depozito'da Arşiv'e geçer, iade işaretlenir; silinen kiracı listeden çıkar.
+- **Vergi özeti (Raporlar):** konut kirası, nakit esası (ödeme tarihi o yıl). Brüt − istisna = vergiye tabi gelir; götürü gider %15 ile gerçek gider (istisnaya düşen pay indirilemez) karşılaştırılır. Bilinen istisnalar: 2023 21.000, 2024 33.000, 2025 47.000 TL; listede olmayan yıl için ekranda girilir. Bilgilendirme amaçlıdır.
+- **Saat dilimi:** sunucu UTC'de; API yönlendiricisi ve bot başında `TZ=Europe/Istanbul` ayarlanır (gece 00:00–03:00 kayması giderildi).
+
+### 1.7 Zamanlanmış görevler (`vercel.json`)
+| Zaman (UTC) | Türkiye | Görev |
+|---|---|---|
+| `0 6 * * *` | her gün 09:00 | Düzenli giderler, ödeme hatırlatmaları, günlük/aylık özet, ayın 1'inde PDF'li aylık rapor e-postası, 15 günü dolan silinenlerin temizliği, TÜFE + zam kontrolü |
+
+Cron uçları `CRON_SECRET` ile korunur.
+
+### 1.8 Ortam değişkenleri (değerler yazılmadı)
+`MONGODB_URI`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `OWNER_CHAT_ID`, `PANEL_PASSWORD`, `SESSION_SECRET`,
+`PUBLIC_APP_URL`, `CRON_SECRET`, `TIMEZONE` (Europe/Istanbul), `DUE_REMINDER_DAYS`, `LATE_REMINDER_DAYS`,
+`EMAIL_USER`, `EMAIL_PASS`, `EMAIL_TO`, `OTP_EMAIL`, `REPORT_EMAIL`.
+
+### 1.9 Giriş ve güvenlik
+Panel şifresi + e-postaya gelen tek kullanımlık kod (`loginOtp`), imzalı oturum (`SESSION_SECRET`). "Tutarları gizle" (gizlilik modu, ⌘⇧H) tüm tutarları maskeler. Çevrimdışıyken son özet verisi gösterilir, çıkışta silinir.
+
+### 1.10 Geliştirme kuralları (AGENTS.md / CLAUDE.md özeti)
+- Arayüz metni **Türkçe**, kısa, **"sen"** hitaplı. Para `formatCurrency` ile (`45.000 TL`).
+- Ham renk yazılmaz, **token** kullanılır; **7 renk paleti + koyu tema** her zaman çalışmalı.
+- Hareket yalnız transform/opacity; `prefers-reduced-motion` ile kapanmalı.
+- Kırılımlar: ≥1081 tam menü, 721–1080 dar ray, ≤720 alt sekme çubuğu. Dokunma hedefi ≥44 px.
+- Onay için `askConfirm`, pencere için `SheetFrame`, bildirim için `setFlash`; `window.confirm/alert` yok.
+- **Yeni npm paketi eklemeden önce sor.** Testler gerçek `MONGODB_URI` ile çalıştırılmaz.
+- Arayüz/PDF/e-posta değişikliğinden önce `docs/tasarim-sistemi.md` okunur.
+
+---
+
+## 2. Sohbet geçmişi (Kasım 2026)
+
+Her madde: **istek → yapılan → PR**. Hepsi `master`'a birleştirildi.
+
+1. **Bugün tahsil edilecekler + 12 ay dolunca zam sorusu.** Ödemeler'e yıl tablosu ve dönem defterinin yanına bugünün ödemeleri ve gecikenler listesi; 12 aylık kira takvimi dolunca zam sorulsun, "Bekle" düğmesi olsun, zam oranı sorulup hesaplansın ama tutarı kullanıcı girsin. → Yeni sekme, zam penceresi (oran → hesap → tutarı sen yaz), Bekle. Codex'in bulduğu 2 hata düzeltildi ("bugün alınan" tutarı, zam sonrası liste yenileme). **PR #3**
+2. **"Ay ay zam yapılmaz, sene sonunda yapılır."** → Sözleşme yılına göre yılda bir; pencere metni "Yıllık zam oranı" oldu. (PR #3)
+3. **"12 aylık tablo dolduğunda direkt sorsun."** → 12/12 ödenince pencere hemen, her ekranda açılıyor. (PR #3)
+4. **Günlük tahsilat sekmesi** görünmüyordu (canlıya geçmemişti) + eksik ödenenler ve o gün eklenenler de listeye girsin, ay tamamlanınca çıksın. → Sekme adı "Günlük tahsilat", varsayılan sekme oldu, liste genişletildi. (PR #3)
+5. **Zam penceresi: TÜFE tavsiye fiyatı, kiracı çıkarsa arşive gönder, manuel yeni fiyat; onayda 12 kutu yeni fiyatla.** → 3 seçenekli pencere. (PR #3)
+6. **Takvim:** en üstteki Gider kutusu kalksın, yerine sayı; tahsilat çizgisinin yanına yüzde. → Önce "Ödenmemiş kira", sonra isteğe göre **"Geciken kira" sayısı**; çizgi yanında %. **PR #3, #4**
+7. **Sözleşme tarihi girilmeyen kiracılar:** ilk işaretlenen kutu başlangıç sayılsın, 12 kutu dolunca yeni sözleşme penceresi açılsın (denendi, açılmamıştı). → Kural uygulandı; Codex'in bulduğu tutarsızlık geri alındı; uçtan uca sınandı. **PR #5**
+8. **Bir kiracının kirası yanlış tutarla girilmişti;** bir ay hariç her ay ödendi olsun, kalan aya basınca zam sorulsun. → Canlı veritabanına erişim olmadığı için veriyi doğrudan değiştiremedim; yerine **Toplu düzelt** aracı eklendi (tutar + ay seçimi, kirayı düzelt). **PR #6**
+9. **"Sarı oluyor, geçmiş aylar yeşil olsun."** → Kira "Zam" ile değiştirildiği için eski aylar eski tutarı bekliyordu; Toplu düzelt bu durumu da düzeltecek şekilde güncellendi. **PR #7**
+10. **İptal edip tekrar basınca zam penceresi çıkmadı; her 12. kutuda çıksın.** + TÜFE internetten mi geliyor? → Her dokunuşta açılıyor (Bekle sonrası kendiliğinden tekrar açılmıyor). TÜFE her sabah otomatik çekiliyor, Ayarlar'dan elle de girilebiliyor. **PR #8**
+11. **Optimizasyon, modernizasyon, PC/tablet/telefon kontrolü.** → 30+ ekran tarandı; takvim noktalarının renksiz olması, tablette özet düzeni, kısa tarih, ana alanın üst şeridi şişirmesi düzeltildi. (PR #9)
+12. **Borsa sekmesi:** kağıtlar kutu kutu yan yana, + / − ile lot, her alımda lot ve fiyat girilsin, alt ortada ortalama fiyat, üst ortada şirket logosu. → Eklendi. (PR #9)
+13. **Kutular küçük/sade olsun, logolar mutlaka; daha önce istenip eksik kalan varsa ekle; ortalama = farklı günlerdeki alımların ortalaması.** → Sade kutular, otomatik logo, zam penceresine oran hesaplayıcı geri eklendi; ortalama lot ağırlıklı. (PR #9)
+14. **Güncel fiyatlar internetten (haftalık ya da en mantıklısı).** → Yahoo Finance; her sabah + "Fiyatları güncelle" düğmesi + elle fiyat; kutuda güncel fiyat ve kâr/zarar. (PR #9)
+15. **Kağıt toplam değeri, en üstte genel bilgi paneli, tek çubukta kağıtların yüzde payı; logolar; borsa uygulamalarından tasarım örnekleri.** → Portföy paneli, doğrulanmış renklerle dağılım çubuğu, kutuda toplam değer ve portföy payı, 116 kağıda logo. Düzen Midas/Robinhood/Trading 212 tipi uygulamaların yaygın yapısına göre. (PR #9)
+16. **Hafta içi borsa kapanışına yakın gün sonu fiyatı; logolar bulunamazsa internetten.** → Hafta içi 18:05–19:00 ayrı görev; logo önce şirket sitesinden. **PR #9**
+17. **Son kontrol ve birleştirme.** → Tüm sınamalar ve 40 ekranlık tarama temiz; otomatik fiyat çekme yalnız eldeki kağıtlar; tasarım belgesi güncellendi. **PR #10**
+
+18. **Proje özeti metni** istendi → bu dosya. Depo herkese açık olduğu için kiracı adı ve tutarlar çıkarıldı. **PR #11**
+19. **Vergi özeti, gece saat farkı, takvimde günün toplamı, Özet'in yenilenmesi, Borsa'nın kaldırılıp yerine Depozito.** → Raporlar › Vergi özeti; `TZ=Europe/Istanbul`; seçili günün beklenen toplamı (ödendikçe düşer); yeni Özet düzeni; Borsa tamamen kaldırıldı (veritabanındaki eski kayıtlar pasif kalır), Depozito sayfası (Alındı/Alınmadı/kısmi, arşivde iade, Kiracılar ile bütünleşik). Güvenlik yamaları: Next.js 16.4.6, mongoose 9.13. (PR #11)
+
+### Açık kalanlar / canlıda kontrol edilecekler
+- Kirası yanlış girilmiş kiracı için Toplu düzelt (doğru tutar, "düzelt" işaretli, son ay boş) → son aya dokununca zam penceresi.
+- Depoda eskimiş iki Dependabot PR'ı açık: **#1** (node-cron), **#2** (nodemailer). Projede zaten daha yeni sürümler var; kapatılabilir.
+- 2026 gelir yılı konut kira istisnası tutarı uygulamada kayıtlı değil; resmî tutar teyit edilip eklenmeli.
+- Kalan bağımlılık uyarısı: exceljs içindeki uuid (orta önem, kullanılmayan fonksiyon); düzeltmesi exceljs'i eski sürüme düşürmek olduğundan bırakıldı.

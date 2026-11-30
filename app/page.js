@@ -24,7 +24,7 @@ import {
   HandCoins,
   List,
   ListChecks,
-  ChartBar,
+  PiggyBank,
   MagnifyingGlass,
   Notebook,
   Moon,
@@ -58,7 +58,7 @@ import DuesView from "./components/Dues";
 import MonthSheet from "./components/MonthSheet";
 import LedgerView from "./components/Ledger";
 import TodosView from "./components/Todos";
-import StocksView from "./components/Stocks";
+import DepositsView from "./components/Deposits";
 import PaymentGrid from "./components/PaymentGrid";
 import TodayDue from "./components/TodayDue";
 import BulkFixSheet from "./components/BulkFix";
@@ -133,10 +133,10 @@ const VIEWS = [
   { id: "calendar", label: "Takvim", icon: CalendarBlank, lead: "Hangi gün kimden ne bekleniyor.", primary: true, group: "Genel" },
   { id: "payments", label: "Ödemeler", icon: Wallet, lead: "Yıl tablosu, dönem defteri ve günlük tahsilat: kim ödedi, kim gecikti.", primary: true, group: "Kira" },
   { id: "tenants", label: "Kiracılar", icon: UsersThree, lead: "Sözleşmeler, kira tutarları ve zam önerileri.", primary: true, group: "Kira" },
+  { id: "deposits", label: "Depozito", icon: PiggyBank, lead: "Kiracı depozitoları: alındı mı, ne kadarı alındı, iade edildi mi.", group: "Kira" },
   { id: "dues", label: "Aidat", icon: Buildings, lead: "Apartman ve site aidatı: hangi ay ödendi.", group: "Kira" },
   { id: "bus", label: "Otobüs", icon: Bus, lead: "Hat defteri: gün gün hasılat, mazot, yövmiye.", group: "İşletme" },
   { id: "ledger", label: "Gider notları", icon: Notebook, lead: "Her şeyden bağımsız harcamalar: gün gün, ay ay.", group: "İşletme" },
-  { id: "stocks", label: "Borsa", icon: ChartBar, lead: "Hisse kağıtların: lot, alımlar ve ortalama maliyet.", group: "İşletme" },
   { id: "todos", label: "Yapılacaklar", icon: ListChecks, lead: "Güne not düş, saatine kadar geri sayım işlesin.", group: "Planlama" },
   { id: "reports", label: "Raporlar", icon: ChartLineUp, lead: "Aylara yayılan tahsilat, gider ve aylık tam rapor.", group: "Planlama" },
   { id: "activity", label: "Akış", icon: Pulse, lead: "Son kayıtlar ve bildirim geçmişi.", group: "Planlama" },
@@ -166,9 +166,9 @@ const SCREEN_SLUGS = {
   payments: "odemeler",
   tenants: "kiracilar",
   dues: "aidat",
+  deposits: "depozito",
   bus: "otobus",
   ledger: "gidernotlari",
-  stocks: "borsa",
   todos: "yapilacaklar",
   reports: "raporlar",
   activity: "akis",
@@ -695,133 +695,99 @@ function Empty({ icon: Glyph, title, hint }) {
 
 /* ---------- Özet ---------- */
 
-function OverviewView({ data, busy, raises, onRaise, onGoCalendar, onPay, onOpenTenant, onGoReports }) {
+function greeting(date = new Date()) {
+  const hour = date.getHours();
+  if (hour >= 5 && hour < 12) return "Günaydın";
+  if (hour >= 12 && hour < 17) return "İyi günler";
+  if (hour >= 17 && hour < 22) return "İyi akşamlar";
+  return "İyi geceler";
+}
+
+/* Özet: üstte dönemin tahsilat resmi (büyük rakam + ilerleme + üç kısa
+   değer), altında durum kartları (sayı + tutar, dokununca Ödemeler), zam
+   önerileri; iki sütunda sıradaki tahsilatlar ile gündem ve son ödemeler. */
+function OverviewView({ data, busy, raises, onRaise, onGoCalendar, onGoPayments, onPay, onOpenTenant, onGoReports }) {
   const metrics = data.metrics;
   const statuses = data.statuses || [];
-  const total = Math.max(metrics.tenantCount, 1);
-  const attention = metrics.overdueCount + metrics.upcomingCount + metrics.partialCount;
+  const rate = Math.min(Math.max(metrics.collectionRate || 0, 0), 100);
   const due = statuses
     .filter((item) => !item.paid)
     .sort((a, b) => new Date(a.dueDate) - new Date(b.dueDate))
-    .slice(0, 5);
-  const recent = (data.recentPayments || []).slice(0, 4);
-  const agenda = (data.agenda || []).slice(0, 3);
+    .slice(0, 6);
+  const recent = (data.recentPayments || []).slice(0, 5);
+  const agenda = (data.agenda || []).slice(0, 4);
 
-  const breakdown = [
-    ["Ödendi", metrics.paidCount, "ok"],
-    ["Eksik", metrics.partialCount, "warn"],
-    ["Geciken", metrics.overdueCount, "bad"],
-    ["Yaklaşan", metrics.upcomingCount, "calm"],
+  const sumOf = (list, key) => list.reduce((total, item) => total + (item[key] || 0), 0);
+  const groups = [
+    { key: "paid", label: "Ödendi", tone: "ok", icon: CheckCircle, list: statuses.filter((item) => item.paid), amountKey: "totalPaid" },
+    { key: "partial", label: "Eksik", tone: "warn", icon: WarningCircle, list: statuses.filter((item) => item.partial && !item.paid), amountKey: "remaining" },
+    { key: "overdue", label: "Geciken", tone: "bad", icon: WarningCircle, list: statuses.filter((item) => item.status === "overdue"), amountKey: "remaining" },
+    { key: "upcoming", label: "Yaklaşan", tone: "calm", icon: Clock, list: statuses.filter((item) => item.status === "upcoming" || item.status === "pending"), amountKey: "remaining" },
   ];
 
   return (
-    <div className="view" data-busy={busy} aria-busy={busy}>
-      <div className="bento bento-4">
-        <Tile
-          index={0}
-          accent
-          wide
-          icon={TrendUp}
-          label="Tahsil edilen"
-          value={formatCurrency(metrics.totalReceived)}
-          unit={"/ " + formatCurrency(metrics.totalExpected)}
-          rate={metrics.collectionRate}
-          meta={metrics.collectionRate + "% tahsil edildi"}
-        />
-        <Tile
-          index={1}
-          icon={HandCoins}
-          label="Açık bakiye"
-          value={formatCurrency(metrics.outstanding)}
-          meta={metrics.partialCount + " eksik, " + metrics.overdueCount + " geciken"}
-        />
-        <Tile
-          index={2}
-          icon={Receipt}
-          label="Net gelir"
-          value={formatCurrency(metrics.netIncome)}
-          tone={metrics.netIncome >= 0 ? "" : "bad"}
-          meta={formatCurrency(metrics.totalExpense) + " gider düşüldü"}
-        />
+    <div className="view overview-view" data-busy={busy} aria-busy={busy}>
+      <section className="ov-hero" aria-label={(data.period?.label || "Dönem") + " tahsilat özeti"}>
+        <div className="ov-hero-main">
+          <p className="ov-hello">
+            {greeting()} · <span>{formatDate(new Date())}</span>
+          </p>
+          <span className="ov-hero-label">{data.period?.label || "Bu ay"} tahsilatı</span>
+          <div className="ov-hero-figure">
+            <strong className="num">{formatCurrency(metrics.totalReceived)}</strong>
+            <span className="num">/ {formatCurrency(metrics.totalExpected)}</span>
+          </div>
+          <div className="ov-hero-track" role="img" aria-label={"Tahsilat yüzde " + rate}>
+            <i style={{ width: rate + "%" }} />
+          </div>
+          <span className="ov-hero-rate num">%{rate} tahsil edildi · {metrics.paidCount}/{metrics.tenantCount} kiracı tamam</span>
+        </div>
+        <dl className="ov-hero-stats">
+          <div>
+            <dt><HandCoins weight="bold" />Açık bakiye</dt>
+            <dd className="num">{formatCurrency(metrics.outstanding)}</dd>
+          </div>
+          <div>
+            <dt><Receipt weight="bold" />Net gelir</dt>
+            <dd className={"num" + (metrics.netIncome < 0 ? " tone-bad" : "")}>{formatCurrency(metrics.netIncome)}</dd>
+          </div>
+          <div>
+            <dt><PiggyBank weight="bold" />Depozito</dt>
+            <dd className="num">{formatCurrency(metrics.deposits || 0)}</dd>
+          </div>
+        </dl>
+      </section>
+
+      <div className="ov-status" role="list" aria-label="Kira durumları">
+        {groups.map((group, index) => {
+          const Glyph = group.icon;
+          return (
+            <button
+              type="button"
+              role="listitem"
+              className={"ov-status-card glass tone-card-" + group.tone}
+              key={group.key}
+              style={{ "--i": index }}
+              onClick={onGoPayments}
+              aria-label={group.label + ": " + group.list.length + " kiracı"}
+            >
+              <span className={"ov-status-icon tone-" + group.tone}><Glyph weight="fill" /></span>
+              <span className="ov-status-label">{group.label}</span>
+              <strong className="num">{group.list.length}</strong>
+              <small className="num">{formatCurrency(sumOf(group.list, group.amountKey))}</small>
+            </button>
+          );
+        })}
       </div>
 
       <RaiseSuggestions raises={raises} onOpen={onRaise} />
 
-      {agenda.length ? (
-        <article className="glass alert-strip">
-          <p className="strip-title">Gündem</p>
-          <div className="alert-list">
-            {agenda.map((item) => {
-              const overdue = item.days < 0;
-              const tone = overdue ? "bad" : item.days <= 30 ? "warn" : "calm";
-              const Glyph = item.type === "contract" ? CalendarX : TrendUp;
-              return (
-                <button
-                  type="button"
-                  className="alert-item"
-                  key={item.type + item.tenantId}
-                  onClick={() => onOpenTenant(item.tenantId)}
-                >
-                  <span className={"feed-mark tone-" + tone}><Glyph weight="fill" /></span>
-                  <div className="feed-body">
-                    <strong>{item.name}</strong>
-                    <span>
-                      {item.type === "contract"
-                        ? "Sözleşme " + (overdue ? "bitti" : "bitiyor")
-                        : "Kira yılı doluyor"}
-                      {" · "}
-                      {formatDate(item.date)}
-                    </span>
-                  </div>
-                  <ArrowUpRight weight="bold" className="feed-go" />
-                </button>
-              );
-            })}
-          </div>
-        </article>
-      ) : null}
-
-      <div className="duo">
+      <div className="ov-columns">
         <article className="panel glass">
           <div className="panel-head">
             <div>
-              <p className="eyebrow">Genel sağlık</p>
-              <h2>Bu ayın resmi</h2>
-            </div>
-            <button className="btn btn-quiet btn-sm" type="button" onClick={onGoReports}>
-              Raporlar
-              <CaretRight weight="bold" />
-            </button>
-          </div>
-          <div className="ring-row">
-            <div className="ring" style={{ "--rate": metrics.collectionRate }}>
-              <div>
-                <strong className="num">{metrics.collectionRate}%</strong>
-                <span>tahsilat</span>
-              </div>
-            </div>
-            <div className="legend">
-              {breakdown.map(([label, count, tone]) => (
-                <div className="legend-row" key={label}>
-                  <div className={"legend-top tone-" + tone}>
-                    <i className="legend-dot" />
-                    <span className="muted">{label}</span>
-                    <strong className="num">{count}</strong>
-                  </div>
-                  <div className={"spark tone-" + tone}>
-                    <i style={{ width: Math.min((count / total) * 100, 100) + "%" }} />
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </article>
-
-        <article className="panel glass">
-          <div className="panel-head">
-            <div>
-              <p className="eyebrow">Yakın gündem</p>
-              <h2>Takvimde sıradaki</h2>
+              <p className="eyebrow">Sıradaki tahsilatlar</p>
+              <h2>Bekleyen kiralar</h2>
             </div>
             <button className="btn btn-quiet btn-sm" type="button" onClick={onGoCalendar}>
               Takvim
@@ -830,53 +796,94 @@ function OverviewView({ data, busy, raises, onRaise, onGoCalendar, onPay, onOpen
           </div>
           <div className="due-list">
             {due.length ? (
-              due.map((item) => (
-                <div className="due-item" key={item.tenant.id}>
-                  <span className="day-chip">
-                    <strong className="num">{item.dueDate ? new Date(item.dueDate).getDate() : "—"}</strong>
-                    <small>{monthName(item.dueDate)}</small>
-                  </span>
-                  <div className="due-body">
-                    <strong>{item.tenant.name}</strong>
-                    <span>{statusDetail(item)}</span>
+              due.map((item) => {
+                const view = statusView(item);
+                return (
+                  <div className="due-item" key={item.tenant.id}>
+                    <span className={"day-chip tone-chip-" + view.tone}>
+                      <strong className="num">{item.dueDate ? new Date(item.dueDate).getDate() : "—"}</strong>
+                      <small>{monthName(item.dueDate)}</small>
+                    </span>
+                    <button type="button" className="due-body due-open" onClick={() => onOpenTenant(item.tenant.id)}>
+                      <strong>{item.tenant.name}</strong>
+                      <span className={"tone-" + view.tone}>{statusDetail(item)}</span>
+                    </button>
+                    <span className="due-amount num">{formatCurrency(item.remaining)}</span>
+                    <button className="btn btn-glass btn-sm due-action" type="button" onClick={() => onPay(item.tenant.id)}>
+                      Öde
+                    </button>
                   </div>
-                  <span className="due-amount num">{formatCurrency(item.remaining)}</span>
-                  <button
-                    className="btn btn-glass btn-sm due-action"
-                    type="button"
-                    onClick={() => onPay(item.tenant.id)}
-                  >
-                    Öde
-                  </button>
-                </div>
-              ))
+                );
+              })
             ) : (
-              <Empty
-                icon={CheckCircle}
-                title="Bekleyen ödeme yok"
-                hint="Bu dönemde geciken ya da yaklaşan bir tahsilat görünmüyor."
-              />
+              <Empty icon={CheckCircle} title="Bekleyen kira yok" hint="Bu dönemin bütün kiraları tahsil edildi." />
             )}
           </div>
         </article>
-      </div>
 
-      <article className="glass strip-panel" aria-label="Son kaydedilen ödemeler">
-        <p className="strip-title">Son kaydedilen ödemeler</p>
-        {recent.length ? (
-          <div className="strip">
-            {recent.map((payment) => (
-              <div className="strip-item" key={payment.id}>
-                <strong className="num">{formatCurrency(payment.amount)}</strong>
-                <span>{payment.tenantName || "Kiracı"}</span>
-                <small>{formatDate(payment.date)}</small>
+        <div className="ov-side">
+          {agenda.length ? (
+            <article className="panel glass">
+              <div className="panel-head">
+                <div>
+                  <p className="eyebrow">Gündem</p>
+                  <h2>Sözleşme ve kira yılı</h2>
+                </div>
               </div>
-            ))}
-          </div>
-        ) : (
-          <p className="strip-empty">Henüz ödeme kaydı yok. İlk tahsilatı girdiğinizde burada görünür.</p>
-        )}
-      </article>
+              <div className="alert-list">
+                {agenda.map((item) => {
+                  const overdue = item.days < 0;
+                  const tone = overdue ? "bad" : item.days <= 30 ? "warn" : "calm";
+                  const Glyph = item.type === "contract" ? CalendarX : TrendUp;
+                  return (
+                    <button type="button" className="alert-item" key={item.type + item.tenantId} onClick={() => onOpenTenant(item.tenantId)}>
+                      <span className={"feed-mark tone-" + tone}><Glyph weight="fill" /></span>
+                      <div className="feed-body">
+                        <strong>{item.name}</strong>
+                        <span>
+                          {item.type === "contract" ? "Sözleşme " + (overdue ? "bitti" : "bitiyor") : "Kira yılı doluyor"}
+                          {" · "}
+                          {formatDate(item.date)}
+                        </span>
+                      </div>
+                      <ArrowUpRight weight="bold" className="feed-go" />
+                    </button>
+                  );
+                })}
+              </div>
+            </article>
+          ) : null}
+
+          <article className="panel glass">
+            <div className="panel-head">
+              <div>
+                <p className="eyebrow">Son ödemeler</p>
+                <h2>Kaydedilenler</h2>
+              </div>
+              <button className="btn btn-quiet btn-sm" type="button" onClick={onGoReports}>
+                Raporlar
+                <CaretRight weight="bold" />
+              </button>
+            </div>
+            {recent.length ? (
+              <ul className="ov-recent">
+                {recent.map((payment) => (
+                  <li key={payment.id}>
+                    <span className="ov-recent-mark"><CheckCircle weight="fill" /></span>
+                    <span className="ov-recent-copy">
+                      <strong>{payment.tenantName || "Kiracı"}</strong>
+                      <small>{formatDate(payment.date)}</small>
+                    </span>
+                    <strong className="num">{formatCurrency(payment.amount)}</strong>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="strip-empty">Henüz ödeme kaydı yok. İlk tahsilatı girdiğinde burada görünür.</p>
+            )}
+          </article>
+        </div>
+      </div>
     </div>
   );
 }
@@ -1707,6 +1714,11 @@ export default function Page() {
       setReportLoading(false);
       return undefined;
     }
+    // Vergi özeti kendi verisini kendisi çeker.
+    if (reportMode === "tax") {
+      setReportLoading(false);
+      return undefined;
+    }
     const url = reportMode === "annual"
       ? "/api/reports?scope=annual&year=" + reportYear
       : busByRange
@@ -2504,6 +2516,7 @@ export default function Page() {
               raises={raises}
               onRaise={(suggestion) => setModal({ type: "raise", suggestion })}
               onGoCalendar={() => goTo("calendar")}
+              onGoPayments={() => goTo("payments")}
               onGoReports={() => goTo("reports")}
               onPay={(tenantId) => setModal({ type: "payment", tenantId })}
               onOpenTenant={openTenantById}
@@ -2657,7 +2670,9 @@ export default function Page() {
 
           {view === "todos" ? <TodosView token={token} onFlash={notify} /> : null}
 
-          {view === "stocks" ? <StocksView token={token} onFlash={notify} /> : null}
+          {view === "deposits" ? (
+            <DepositsView token={token} onFlash={(tone, message, action) => setFlash({ tone, message, action: action || null })} />
+          ) : null}
 
           {view === "ledger" ? <LedgerView token={token} onFlash={notify} /> : null}
 
@@ -2691,6 +2706,8 @@ export default function Page() {
 
           {view === "reports" ? (
             <ReportsView
+              token={token}
+              onFlash={notify}
               mode={reportMode}
               onMode={setReportMode}
               report={report}
@@ -3073,12 +3090,12 @@ function screenId(value) {
     takvim: "calendar",
     odemeler: "payments",
     aidat: "dues",
+    depozito: "deposits",
     otobus: "bus",
     giderler: "ledger",
     yapilacaklar: "todos",
     notlar: "todos",
     gidernotlari: "ledger",
-    borsa: "stocks",
     kiracilar: "tenants",
     raporlar: "reports",
     akis: "activity",
