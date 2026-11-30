@@ -4590,7 +4590,7 @@ body, .rail, .topbar, .tile, .panel, .row, .btn, .rail-link, .tab {
 
 @media (max-width: 1080px) {
   .ov-hero { grid-template-columns: minmax(0, 1fr); align-items: stretch; }
-  .ov-hero-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .ov-hero-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ov-hero-stats div { flex-direction: column; align-items: flex-start; gap: 2px; }
   .ov-columns { grid-template-columns: minmax(0, 1fr); }
 }

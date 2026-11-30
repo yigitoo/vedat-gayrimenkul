@@ -751,10 +751,6 @@ function OverviewView({ data, busy, raises, onRaise, onGoCalendar, onGoPayments,
             <dt><Receipt weight="bold" />Net gelir</dt>
             <dd className={"num" + (metrics.netIncome < 0 ? " tone-bad" : "")}>{formatCurrency(metrics.netIncome)}</dd>
           </div>
-          <div>
-            <dt><PiggyBank weight="bold" />Depozito</dt>
-            <dd className="num">{formatCurrency(metrics.deposits || 0)}</dd>
-          </div>
         </dl>
       </section>
 
