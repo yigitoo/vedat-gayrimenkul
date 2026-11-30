@@ -105,7 +105,7 @@ Her madde: **istek → yapılan → PR**. Hepsi `master`'a birleştirildi.
 5. **Zam penceresi: TÜFE tavsiye fiyatı, kiracı çıkarsa arşive gönder, manuel yeni fiyat; onayda 12 kutu yeni fiyatla.** → 3 seçenekli pencere. (PR #3)
 6. **Takvim:** en üstteki Gider kutusu kalksın, yerine sayı; tahsilat çizgisinin yanına yüzde. → Önce "Ödenmemiş kira", sonra isteğe göre **"Geciken kira" sayısı**; çizgi yanında %. **PR #3, #4**
 7. **Sözleşme tarihi girilmeyen kiracılar:** ilk işaretlenen kutu başlangıç sayılsın, 12 kutu dolunca yeni sözleşme penceresi açılsın (denendi, açılmamıştı). → Kural uygulandı; Codex'in bulduğu tutarsızlık geri alındı; uçtan uca sınandı. **PR #5**
-8. **Anıl Taşkın:** kira 22.000, yanlışlıkla ~30.500 girilmiş; Kasım hariç her ay ödendi olsun, Kasım'a basınca zam sorulsun. → Canlı veritabanına erişim olmadığı için veriyi doğrudan değiştiremedim; yerine **Toplu düzelt** aracı eklendi (tutar + ay seçimi, kirayı düzelt). **PR #6**
+8. **Bir kiracının kirası yanlış tutarla girilmişti;** bir ay hariç her ay ödendi olsun, kalan aya basınca zam sorulsun. → Canlı veritabanına erişim olmadığı için veriyi doğrudan değiştiremedim; yerine **Toplu düzelt** aracı eklendi (tutar + ay seçimi, kirayı düzelt). **PR #6**
 9. **"Sarı oluyor, geçmiş aylar yeşil olsun."** → Kira "Zam" ile değiştirildiği için eski aylar eski tutarı bekliyordu; Toplu düzelt bu durumu da düzeltecek şekilde güncellendi. **PR #7**
 10. **İptal edip tekrar basınca zam penceresi çıkmadı; her 12. kutuda çıksın.** + TÜFE internetten mi geliyor? → Her dokunuşta açılıyor (Bekle sonrası kendiliğinden tekrar açılmıyor). TÜFE her sabah otomatik çekiliyor, Ayarlar'dan elle de girilebiliyor. **PR #8**
 11. **Optimizasyon, modernizasyon, PC/tablet/telefon kontrolü.** → 30+ ekran tarandı; takvim noktalarının renksiz olması, tablette özet düzeni, kısa tarih, ana alanın üst şeridi şişirmesi düzeltildi. (PR #9)
@@ -119,7 +119,7 @@ Her madde: **istek → yapılan → PR**. Hepsi `master`'a birleştirildi.
 ### Açık kalanlar / canlıda kontrol edilecekler
 - Borsa'da **"Fiyatları güncelle"**: fiyatlar Yahoo'dan gelmeli (geliştirme ortamının interneti bu siteye kapalıydı, canlıda doğrulanmadı).
 - **Logolar** şirket sitelerinden gelmeli (aynı sebeple canlıda doğrulanmadı).
-- **Anıl Taşkın** için Toplu düzelt (22.000, "düzelt" işaretli, Kasım boş) → Kasım'a dokununca zam penceresi.
+- Kirası yanlış girilmiş kiracı için Toplu düzelt (doğru tutar, "düzelt" işaretli, son ay boş) → son aya dokununca zam penceresi.
 - Hafta içi akşam fiyat görevinin ilk çalışması (Borsa'daki "Fiyatlar" saati akşamı göstermeli).
 - Depoda eskimiş iki Dependabot PR'ı açık: **#1** (node-cron), **#2** (nodemailer). Projede zaten daha yeni sürümler var; kapatılabilir.
 - Bilinen küçük konu: sunucu UTC saatinde; Türkiye saatiyle 00:00–03:00 arasında "bugün" bir önceki gün gibi görünebilir.
