@@ -4,6 +4,7 @@ require('dotenv').config();
 const connectDB = require('../db');
 const { requireWebAuth } = require('../utils/webAuth');
 const Tenant = require('../models/tenant');
+const Payment = require('../models/payment');
 const {
   notifyRentIncreased,
   notifyTenantArchived,
@@ -145,6 +146,50 @@ module.exports = async (req, res) => {
       return res.status(200).json({ tenant: serializeTenant(tenant), notification });
     }
 
+    /* Sözleşmeyi baştan başlat: kiracının bütün ödeme kayıtları ve
+       ertelemeleri silinir, kira geçmişi tek satıra iner (her ay aynı
+       tutar), sözleşme başlangıcı seçilen ayın 1'i olur. Böylece kira yılı o
+       aydan sayılır; 12. kutu işaretlenince zam ekranı açılır. İstenirse
+       ilk ayın kirası ödendi olarak yazılır. Geri alınamaz; ekran sorar. */
+    if (req.method === 'PATCH' && action === 'restart') {
+      const body = req.body || {};
+      const amount = requireMoney(body.rentAmount, 'rent');
+      const match = /^(\d{4})-(\d{2})$/.exec(String(body.startMonth || '').trim());
+      if (!match) throw new Error('Başlangıç ayı geçersiz.');
+      const [startYear, startMonth] = match.slice(1).map(Number);
+      if (startMonth < 1 || startMonth > 12 || startYear < 2000 || startYear > 2100) {
+        throw new Error('Başlangıç ayı geçersiz.');
+      }
+      // Ayın 1'i, Türkiye öğlen saati: saat dilimi kayması güne taşmasın.
+      const start = new Date(Date.UTC(startYear, startMonth - 1, 1, 9));
+
+      const removed = await Payment.deleteMany({ tenant: tenant._id });
+      tenant.rentAmount = amount;
+      tenant.contractStart = start;
+      tenant.rentHistory = [{ amount, previousAmount: 0, effectiveFrom: start, note: 'Sözleşme baştan başlatıldı' }];
+      tenant.deferments = [];
+      tenant.raiseDismissedFor = [];
+      await tenant.save();
+
+      let firstPayment = null;
+      if (body.markFirstPaid) {
+        firstPayment = await Payment.create({
+          tenant: tenant._id,
+          amount,
+          date: new Date(),
+          month: startMonth,
+          year: startYear,
+          note: 'Sözleşmenin ilk ayı',
+          source: 'web',
+        });
+      }
+      return res.status(200).json({
+        tenant: serializeTenant(tenant),
+        removedPayments: removed.deletedCount || 0,
+        firstPaid: Boolean(firstPayment),
+      });
+    }
+
     if (req.method === 'PATCH' && action === 'raise') {
       const raise = computeRaise(tenant, req.body || {});
       tenant.rentAmount = raise.amount;
@@ -223,7 +268,7 @@ module.exports = async (req, res) => {
     return res.status(200).json({ tenant: serializeTenant(tenant), notification });
   } catch (error) {
     console.error('Tenants API error:', error);
-    const status = error.name === 'ValidationError' || /olmalı|geçersiz|Geçersiz|olamaz|aynı/.test(error.message || '')
+    const status = error.name === 'ValidationError' || /olmalı|geçersiz|Geçersiz|olamaz|aynı|sınır/.test(error.message || '')
       ? 400
       : 500;
     return res.status(status).json({ error: error.message || 'Kiracı işlemi başarısız.' });
