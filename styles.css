@@ -4790,3 +4790,8 @@ body, .rail, .topbar, .tile, .panel, .row, .btn, .rail-link, .tab {
 }
 @media (pointer: coarse) { .li-cat { min-height: 52px; } }
 @media (prefers-reduced-motion: reduce) { .li-bar i { animation: none; } }
+
+/* Kiracı dosyası · Baştan başlat */
+.restart-check { display: flex; align-items: center; gap: var(--a-2); font-size: var(--fs-sm); font-weight: 600; cursor: pointer; }
+.restart-check input { width: 18px; height: 18px; flex: none; accent-color: var(--accent); }
+.restart-preview { margin: 0; padding: var(--a-3); border-radius: var(--r-2); background: var(--accent-soft); border: 1px solid var(--accent-line); font-size: var(--fs-sm); color: var(--text); }

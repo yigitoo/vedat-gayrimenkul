@@ -2929,6 +2929,10 @@ export default function Page() {
           onClose={() => setModal(null)}
           onChanged={async (message) => {
             setFlash({ tone: "ok", message });
+            // Zam, ödeme silme ya da baştan başlatma sonrası zam önerileri ve
+            // yıl tablosu da tazelensin; eski öneri kalmasın.
+            setRaiseStamp((value) => value + 1);
+            setGridStamp((value) => value + 1);
             await reload();
           }}
         />

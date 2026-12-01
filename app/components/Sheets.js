@@ -20,6 +20,8 @@ import {
 import MoneyField from "./MoneyField";
 import { askConfirm } from "./Feedback";
 
+const MONTHS_TR = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
+
 function FormError({ message }) {
   if (!message) return null;
   return (
@@ -520,6 +522,16 @@ export function TenantDetailSheet({ tenant, token, onClose, onChanged }) {
     note: "",
   });
   const [raising, setRaising] = useState(false);
+  // Sözleşmeyi baştan başlat: yeni kira, ilk ay (YYYY-MM), ilk ay ödendi mi.
+  const [restart, setRestart] = useState(() => {
+    const now = new Date(Date.now() + 3 * 3600000);
+    return {
+      rentAmount: String(tenant.rentAmount || ""),
+      startMonth: now.getUTCFullYear() + "-" + String(now.getUTCMonth() + 1).padStart(2, "0"),
+      markFirstPaid: true,
+    };
+  });
+  const [restarting, setRestarting] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -577,6 +589,42 @@ export function TenantDetailSheet({ tenant, token, onClose, onChanged }) {
     }
   }
 
+  async function applyRestart(event) {
+    event.preventDefault();
+    const amount = parseMoney(restart.rentAmount);
+    if (!Number.isFinite(amount) || amount <= 0) {
+      setError("Geçerli bir kira tutarı yaz.");
+      return;
+    }
+    const [y, m] = restart.startMonth.split("-").map(Number);
+    const startLabel = MONTHS_TR[m - 1] + " " + y;
+    const ok = await askConfirm({
+      title: tenant.name + " baştan başlatılsın mı?",
+      message:
+        "Bu kiracının bütün ödeme kayıtları ve ertelemeleri silinir; " +
+        "her ay " + formatCurrency(amount) + " olur, sözleşmenin ilk ayı " + startLabel + " olur" +
+        (restart.markFirstPaid ? " ve " + startLabel + " ödendi işaretlenir." : ".") +
+        " Silinen ödemeler raporlardan ve vergi özetinden de düşer. Geri alınamaz.",
+      confirmLabel: "Baştan başlat",
+      tone: "danger",
+    });
+    if (!ok) return;
+    setRestarting(true);
+    setError("");
+    try {
+      await apiRequest(
+        "/api/tenants?id=" + tenant.id + "&action=restart",
+        { method: "PATCH", body: JSON.stringify({ rentAmount: amount, startMonth: restart.startMonth, markFirstPaid: restart.markFirstPaid }) },
+        token
+      );
+      onChanged(tenant.name + " baştan başlatıldı: her ay " + formatCurrency(amount) + ", ilk ay " + startLabel + ".");
+      onClose();
+    } catch (requestError) {
+      setError(requestError.message);
+      setRestarting(false);
+    }
+  }
+
   const total = (payments || []).reduce((sum, item) => sum + item.amount, 0);
   const state = contractState(tenant);
   const preview = raise.amount
@@ -588,7 +636,7 @@ export function TenantDetailSheet({ tenant, token, onClose, onChanged }) {
   return (
     <SheetFrame eyebrow="Kiracı dosyası" title={tenant.name} wide onClose={onClose}>
       <div className="tabs" role="tablist">
-        {[["summary", "Özet"], ["payments", "Ödemeler"], ["raise", "Kira artışı"]].map(([key, label]) => (
+        {[["summary", "Özet"], ["payments", "Ödemeler"], ["raise", "Kira artışı"], ["restart", "Baştan başlat"]].map(([key, label]) => (
           <button
             key={key}
             type="button"
@@ -766,7 +814,62 @@ export function TenantDetailSheet({ tenant, token, onClose, onChanged }) {
         </form>
       ) : null}
 
-      {tab !== "raise" ? (
+      {tab === "restart" ? (
+        <form className="sheet-form" onSubmit={applyRestart}>
+          <p className="setting-lead">
+            Sözleşmeyi sıfırdan kurar: bu kiracının <strong>bütün ödeme kayıtları ve ertelemeleri silinir</strong>, her ay
+            aynı kira beklenir ve seçtiğin ay sözleşmenin ilk ayı (1. kutu) olur. 12. kutu işaretlendiğinde zam ekranı açılır.
+          </p>
+          <div className="form-grid">
+            <MoneyField
+              id="restart-amount"
+              label="Aylık kira"
+              kind="rent"
+              value={restart.rentAmount}
+              onChange={(v) => setRestart({ ...restart, rentAmount: v })}
+              required
+            />
+            <div className="field">
+              <label htmlFor="restart-month">Sözleşmenin ilk ayı</label>
+              <input
+                id="restart-month"
+                type="month"
+                value={restart.startMonth}
+                onChange={(e) => setRestart({ ...restart, startMonth: e.target.value })}
+                required
+              />
+            </div>
+            <label className="field span-2 restart-check">
+              <input
+                type="checkbox"
+                checked={restart.markFirstPaid}
+                onChange={(e) => setRestart({ ...restart, markFirstPaid: e.target.checked })}
+              />
+              <span>İlk ayın kirası alındı (kutu yeşil yansın)</span>
+            </label>
+          </div>
+          {(() => {
+            const [y, m] = String(restart.startMonth || "").split("-").map(Number);
+            if (!y || !m) return null;
+            const last = new Date(y, m - 1 + 11, 1);
+            const next = new Date(y, m - 1 + 12, 1);
+            return (
+              <p className="restart-preview">
+                Kira yılı: <strong>{MONTHS_TR[m - 1]} {y} – {MONTHS_TR[last.getMonth()]} {last.getFullYear()}</strong>.
+                {" "}{MONTHS_TR[last.getMonth()]} {last.getFullYear()} işaretlenince zam ekranı açılır; yeni kira {MONTHS_TR[next.getMonth()]} {next.getFullYear()} ayından itibaren geçerli olur.
+              </p>
+            );
+          })()}
+          <div className="sheet-actions">
+            <button className="btn btn-quiet" type="button" onClick={onClose}>Vazgeç</button>
+            <button className={"btn btn-danger" + (restarting ? " is-busy" : "")} type="submit" disabled={restarting}>
+              Baştan başlat
+            </button>
+          </div>
+        </form>
+      ) : null}
+
+      {tab !== "raise" && tab !== "restart" ? (
         <div className="sheet-actions">
           <button className="btn btn-quiet" type="button" onClick={onClose}>Kapat</button>
         </div>
