@@ -598,11 +598,10 @@ export function TenantDetailSheet({ tenant, token, onClose, onChanged }) {
     }
     const [y, m] = restart.startMonth.split("-").map(Number);
     const startLabel = MONTHS_TR[m - 1] + " " + y;
-    const count = (payments || []).length;
     const ok = await askConfirm({
       title: tenant.name + " baştan başlatılsın mı?",
       message:
-        (count ? count + " ödeme kaydı ve ertelemeler silinir; " : "Ertelemeler silinir; ") +
+        "Bu kiracının bütün ödeme kayıtları ve ertelemeleri silinir; " +
         "her ay " + formatCurrency(amount) + " olur, sözleşmenin ilk ayı " + startLabel + " olur" +
         (restart.markFirstPaid ? " ve " + startLabel + " ödendi işaretlenir." : ".") +
         " Silinen ödemeler raporlardan ve vergi özetinden de düşer. Geri alınamaz.",
