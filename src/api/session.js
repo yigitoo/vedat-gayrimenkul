@@ -80,9 +80,17 @@ async function startChallenge(req, res) {
           .catch((error) => ({ sent: false, error: error.message }))
       : { sent: false, reason: 'not_configured' },
   ]);
+  // Gmail şifreyi reddettiyse bunu açıkça söyle: tekrar denemek düzeltmez.
+  const mailProblem = mail.reason === 'auth_failed'
+    ? 'E-posta gönderilemedi: Gmail uygulama şifresi reddedildi (Vercel\'deki EMAIL_PASS yenilenmeli).'
+    : '';
   if (!mail.sent && !telegram.sent) {
     await LoginOtp.deleteOne({ _id: id });
-    return res.status(502).json({ error: 'Giriş kodu gönderilemedi (e-posta ve Telegram). Tekrar deneyin.' });
+    return res.status(502).json({
+      error: mailProblem
+        ? mailProblem + ' Telegram da ulaşmadı.'
+        : 'Giriş kodu gönderilemedi (e-posta ve Telegram). Tekrar deneyin.',
+    });
   }
 
   const channels = [mail.sent ? maskEmail(recipient) : '', telegram.sent ? 'Telegram' : ''].filter(Boolean);
@@ -91,6 +99,7 @@ async function startChallenge(req, res) {
     challengeId: String(id),
     sentTo: channels.join(' ve '),
     channels: { email: Boolean(mail.sent), telegram: Boolean(telegram.sent) },
+    ...(mailProblem ? { warning: mailProblem + ' Kod Telegram\'a gönderildi.' } : {}),
     expiresAt: expiresAt.toISOString(),
   });
 }

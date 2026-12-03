@@ -223,6 +223,12 @@ function AuthGate({ onSubmit, onVerify, onReset, challenge, error, busy }) {
                 <EnvelopeSimple weight="fill" />
                 6 haneli kod gönderildi: {challenge.sentTo}. 10 dakika geçerli.
               </p>
+              {challenge.warning ? (
+                <p className="auth-note tone-warn">
+                  <WarningCircle weight="fill" />
+                  {challenge.warning}
+                </p>
+              ) : null}
             </div>
 
             {error ? (
@@ -1775,7 +1781,7 @@ export default function Page() {
         method: "POST",
         body: JSON.stringify({ password }),
       });
-      setAuthChallenge({ id: result.challengeId, sentTo: result.sentTo });
+      setAuthChallenge({ id: result.challengeId, sentTo: result.sentTo, warning: result.warning || "" });
     } catch (error) {
       setAuthError(error.status === 401 ? "Şifre hatalı." : error.message);
     } finally {
