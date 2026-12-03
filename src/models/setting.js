@@ -7,6 +7,11 @@ const settingSchema = new Schema({
   key: { type: String, required: true, unique: true, default: 'app' },
   emailRecipients: { type: [String], default: [] },
   telegramChatIds: { type: [String], default: [] },
+  // Giriş kodu için Telegram numarası (yalnız rakam, 90… biçiminde). Bu
+  // numarayı botta "Numaramı paylaş" ile doğrulayan hesaplar otpChatIds'e
+  // eklenir ve panel giriş kodunu alır (diğer bildirimleri almaz).
+  otpPhone: { type: String, default: '' },
+  otpChatIds: { type: [String], default: [] },
 }, { timestamps: true });
 
 // Sıcak yenilemede model ikinci kez derlenmesin.

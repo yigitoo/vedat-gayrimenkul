@@ -19,14 +19,12 @@ function isTelegramConfigured() {
 
 /* Bir hedefe ulaşılamazsa (kullanıcı botu engellemiş olabilir) diğerleri
    yine de denenir; en az biri gittiyse bildirim gönderilmiş sayılır. */
-async function sendOwnerMessage(text, extra = {}) {
+async function sendToChats(chatIds, text, extra = {}) {
   if (!isTelegramConfigured()) return { sent: false, reason: 'not_configured' };
-
-  const { telegramChatIds } = await getSettings();
-  if (!telegramChatIds.length) return { sent: false, reason: 'no_recipients' };
+  if (!chatIds.length) return { sent: false, reason: 'no_recipients' };
 
   const results = [];
-  for (const chatId of telegramChatIds) {
+  for (const chatId of chatIds) {
     try {
       const message = await getTelegramBot().telegram.sendMessage(
         chatId,
@@ -50,9 +48,21 @@ async function sendOwnerMessage(text, extra = {}) {
     messageId: delivered[0].messageId,
     delivered: delivered.length,
     total: results.length,
-    recipients: telegramChatIds,
+    recipients: chatIds,
     results,
   };
 }
 
-module.exports = { getTelegramBot, isTelegramConfigured, sendOwnerMessage };
+async function sendOwnerMessage(text, extra = {}) {
+  const { telegramChatIds } = await getSettings();
+  return sendToChats(telegramChatIds, text, extra);
+}
+
+/* Panel giriş kodu: bildirim hedeflerine ve numarasıyla doğrulanmış
+   hesaplara (otpChatIds) aynı kod gider. */
+async function sendLoginCode(text) {
+  const { telegramChatIds, otpChatIds } = await getSettings();
+  return sendToChats(Array.from(new Set([...telegramChatIds, ...otpChatIds])), text);
+}
+
+module.exports = { getTelegramBot, isTelegramConfigured, sendOwnerMessage, sendLoginCode };

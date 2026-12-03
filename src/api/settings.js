@@ -35,11 +35,12 @@ module.exports = async (req, res) => {
     const settings = await saveSettings({
       emailRecipients: req.body?.emailRecipients,
       telegramChatIds: req.body?.telegramChatIds,
+      otpPhone: req.body?.otpPhone,
     });
     return res.status(200).json(payload(settings));
   } catch (error) {
     console.error('Settings API error:', error);
-    const isValidation = /Geçersiz|eklenebilir/.test(error.message || '');
+    const isValidation = /Geçersiz|eklenebilir|telefon/.test(error.message || '');
     return res.status(isValidation ? 400 : 500).json({
       error: error.message || 'Ayarlar kaydedilemedi.',
     });

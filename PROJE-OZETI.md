@@ -123,6 +123,7 @@ Her madde: **istek → yapılan → PR**. Hepsi `master`'a birleştirildi.
 21. **Devlete ödenecek vergi.** → Vergi özetinde ayrı bölüm: dilimli gelir vergisi, taksitler, yöntem seçimi. (PR #13)
 23. **Vergi: ay ay pay ve ödeme takvimi.** → Kira takvimde işaretlendiği aya yazılır; her ayın vergisi = ayın kirası × yılın etkin oranı (bu yıl için aktif kiralarla yıl sonu tahmini); Mart beyanı/Temmuz taksiti takvimi ve kalan gün; Nisan'dan itibaren varsayılan yıl bu yıl. (PR #13)
 24. **Kiracı dosyası › Baştan başlat.** → Kiracının bütün ödemeleri ve ertelemeleri silinir, kira geçmişi tek satır (her ay aynı tutar), seçilen ay sözleşmenin ilk ayı; istenirse ilk ay ödendi yazılır. 12. kutu işaretlenince zam ekranı açılır. (`PATCH /api/tenants?action=restart`)
+25. **Giriş kodu: Gmail hatası ve Telegram numarası.** → Gmail EAUTH (uygulama şifresi reddi) giriş ekranında açıkça gösterilir, şifredeki boşluklar atılır. Ayarlar › Panel girişi: telefon numarası girilir; o numaranın Telegram'ında bota yazılıp "Numaramı paylaş" basılınca hesap yalnız giriş kodlarını alır (`Setting.otpPhone/otpChatIds`, `sendLoginCode`). Numara değişirse bağlı hesaplar silinir. (PR #16)
 22. **Gider notlarında ay özeti.** → Üstte seçili ayın toplamı, geçen aya göre fark, en çok giden alan, alanlara göre dağılım (dokununca süzer), en büyük 5 harcama. Kayda "alan" eklendi (otomatik tahmin; eski kayıtlar başlıktan tahmin edilir). (PR #13)
 
 ### Açık kalanlar / canlıda kontrol edilecekler

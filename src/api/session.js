@@ -4,7 +4,7 @@ require('dotenv').config();
 const connectDB = require('../db');
 const LoginOtp = require('../models/loginOtp');
 const { isMailConfigured, sendHtmlMail } = require('../utils/mailer');
-const { isTelegramConfigured, sendOwnerMessage } = require('../services/telegram');
+const { isTelegramConfigured, sendLoginCode } = require('../services/telegram');
 const {
   SESSION_DAYS,
   checkOtp,
@@ -76,7 +76,7 @@ async function startChallenge(req, res) {
       ? sendHtmlMail('Panel giriş kodu: ' + code, otpHtml(code), [recipient])
       : { sent: false, reason: 'not_configured' },
     isTelegramConfigured()
-      ? sendOwnerMessage('🔐 Panel giriş kodu: ' + code + '\n' + OTP_MINUTES + ' dakika geçerli. Bu girişi siz başlatmadıysanız şifreyi değiştirin.')
+      ? sendLoginCode('🔐 Panel giriş kodu: ' + code + '\n' + OTP_MINUTES + ' dakika geçerli. Bu girişi siz başlatmadıysanız şifreyi değiştirin.')
           .catch((error) => ({ sent: false, error: error.message }))
       : { sent: false, reason: 'not_configured' },
   ]);

@@ -27,6 +27,17 @@ function envTelegramChatIds() {
   return unique(splitList(process.env.OWNER_CHAT_ID));
 }
 
+/* Türkiye numarasını tek biçime indirir: 0551…, 551…, +90 551…, 90551…
+   hepsi 90551… olur. Boşsa boş döner. */
+function normalizePhone(value) {
+  let digits = String(value || '').replace(/\D/g, '');
+  if (!digits) return '';
+  if (digits.startsWith('00')) digits = digits.slice(2);
+  if (digits.length === 11 && digits.startsWith('0')) digits = '90' + digits.slice(1);
+  if (digits.length === 10 && digits.startsWith('5')) digits = '90' + digits;
+  return digits;
+}
+
 function shape(stored) {
   const emailOverride = unique(stored?.emailRecipients || []);
   const telegramOverride = unique(stored?.telegramChatIds || []);
@@ -40,6 +51,8 @@ function shape(stored) {
     usesTelegramDefaults: telegramOverride.length === 0,
     emailDefaults,
     telegramDefaults,
+    otpPhone: stored?.otpPhone || '',
+    otpChatIds: unique(stored?.otpChatIds || []),
   };
 }
 
@@ -84,16 +97,44 @@ function validate({ emailRecipients, telegramChatIds }) {
 
 async function saveSettings(input) {
   const { emails, chatIds } = validate(input);
+  const update = { emailRecipients: emails, telegramChatIds: chatIds };
+  if (input.otpPhone !== undefined) {
+    const phone = normalizePhone(input.otpPhone);
+    if (phone && !/^905\d{9}$/.test(phone)) {
+      throw new Error('Geçersiz telefon numarası: 05XX XXX XX XX biçiminde yaz.');
+    }
+    const current = await Setting.findOne({ key: SETTING_KEY }).lean();
+    update.otpPhone = phone;
+    // Numara değişince eski numarayla bağlanan hesaplar kod almasın.
+    if ((current?.otpPhone || '') !== phone) update.otpChatIds = [];
+  }
   await Setting.findOneAndUpdate(
     { key: SETTING_KEY },
-    { $set: { emailRecipients: emails, telegramChatIds: chatIds } },
+    { $set: update },
     { upsert: true, new: true }
   );
   invalidate();
   return getSettings();
 }
 
+/* Botta numarasını paylaşan ve kayıtlı numarayla eşleşen hesabı giriş
+   kodu alıcılarına ekler. Eşleşmezse false. */
+async function linkOtpChat(chatId, phone) {
+  const settings = await getSettings();
+  const wanted = normalizePhone(settings.otpPhone);
+  if (!wanted || normalizePhone(phone) !== wanted) return false;
+  await Setting.findOneAndUpdate(
+    { key: SETTING_KEY },
+    { $addToSet: { otpChatIds: String(chatId) } },
+    { upsert: true }
+  );
+  invalidate();
+  return true;
+}
+
 module.exports = {
+  linkOtpChat,
+  normalizePhone,
   envEmailRecipients,
   envTelegramChatIds,
   getSettings,

@@ -143,15 +143,34 @@ function RecipientEditor({
   );
 }
 
+// 905511100815 → 0551 110 08 15
+function displayPhone(value) {
+  const digits = String(value || "").replace(/\D/g, "");
+  if (digits.length !== 12 || !digits.startsWith("90")) return value || "";
+  const local = "0" + digits.slice(2);
+  return local.slice(0, 4) + " " + local.slice(4, 7) + " " + local.slice(7, 9) + " " + local.slice(9);
+}
+
 export default function SettingsView({ data, busy, saving, running, onSave, onRun }) {
   const settings = data.settings;
   const [emails, setEmails] = useState(settings.emailRecipients);
   const [chats, setChats] = useState(settings.telegramChatIds);
+  const [otpPhone, setOtpPhone] = useState(displayPhone(settings.otpPhone));
 
   useEffect(() => {
     setEmails(settings.emailRecipients);
     setChats(settings.telegramChatIds);
-  }, [settings.emailRecipients, settings.telegramChatIds]);
+    setOtpPhone(displayPhone(settings.otpPhone));
+  }, [settings.emailRecipients, settings.telegramChatIds, settings.otpPhone]);
+
+  const phoneDigits = (value) => {
+    let digits = String(value || "").replace(/\D/g, "");
+    if (digits.length === 11 && digits.startsWith("0")) digits = "90" + digits.slice(1);
+    if (digits.length === 10 && digits.startsWith("5")) digits = "90" + digits;
+    return digits;
+  };
+  const phoneChanged = phoneDigits(otpPhone) !== (settings.otpPhone || "");
+  const linkedCount = (settings.otpChatIds || []).length;
 
   // Ortam değişkeniyle birebir aynı liste "varsayılan" sayılır: sunucu da
   // boş listeyi varsayılana dönüş olarak yorumluyor.
@@ -161,7 +180,7 @@ export default function SettingsView({ data, busy, saving, running, onSave, onRu
   const emailIsDefault = sameAs(emails, settings.emailDefaults);
   const chatIsDefault = sameAs(chats, settings.telegramDefaults);
   const dirty =
-    !sameAs(emails, settings.emailRecipients) || !sameAs(chats, settings.telegramChatIds);
+    !sameAs(emails, settings.emailRecipients) || !sameAs(chats, settings.telegramChatIds) || phoneChanged;
 
   return (
     <div className="view" data-busy={busy} aria-busy={busy}>
@@ -180,6 +199,7 @@ export default function SettingsView({ data, busy, saving, running, onSave, onRu
               onSave({
                 emailRecipients: emailIsDefault ? [] : emails,
                 telegramChatIds: chatIsDefault ? [] : chats,
+                ...(phoneChanged ? { otpPhone: phoneDigits(otpPhone) } : {}),
               })
             }
           >
@@ -223,6 +243,48 @@ export default function SettingsView({ data, busy, saving, running, onSave, onRu
           inputMode="email"
         />
       </div>
+
+      <article className="panel glass">
+        <div className="panel-head">
+          <div>
+            <p className="eyebrow">Panel girişi</p>
+            <h2>Giriş kodu Telegram'a da gelsin</h2>
+          </div>
+        </div>
+        <p className="setting-lead">
+          Giriş kodu e-postayla birlikte aynı anda Telegram'a da gider. Numarayı yazıp kaydet; sonra o numaranın
+          Telegram'ında bota yaz ve çıkan <strong>Numaramı paylaş</strong> düğmesine bas. Numara eşleşince o hesap
+          panel giriş kodlarını alır (bildirimleri almaz).
+        </p>
+        <div className="form-grid">
+          <div className="field">
+            <label htmlFor="setting-otp-phone">Telefon numarası</label>
+            <input
+              id="setting-otp-phone"
+              type="tel"
+              inputMode="tel"
+              autoComplete="tel"
+              placeholder="05XX XXX XX XX"
+              value={otpPhone}
+              onChange={(event) => setOtpPhone(event.target.value)}
+            />
+          </div>
+          <div className="field">
+            <span className="field-label">Doğrulanmış Telegram hesabı</span>
+            <p className={"otp-link-state " + (linkedCount ? "tone-ok" : "tone-warn")}>
+              {linkedCount ? <CheckCircle weight="fill" /> : <WarningCircle weight="fill" />}
+              {settings.otpPhone
+                ? linkedCount
+                  ? linkedCount + " hesap bağlı"
+                  : "Henüz bağlanmadı: botta Numaramı paylaş'a bas"
+                : "Numara girilmedi"}
+            </p>
+          </div>
+        </div>
+        {phoneChanged && linkedCount ? (
+          <p className="field-hint tone-warn">Numara değişirse bağlı hesaplar kaldırılır; yeni numarayla yeniden doğrulanmalı.</p>
+        ) : null}
+      </article>
 
       <article className="panel glass">
         <div className="panel-head">
