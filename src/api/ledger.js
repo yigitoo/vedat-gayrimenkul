@@ -3,6 +3,7 @@ require('dotenv').config();
 
 const connectDB = require('../db');
 const LedgerEntry = require('../models/ledgerEntry');
+const Setting = require('../models/setting');
 const { requireWebAuth } = require('../utils/webAuth');
 const { requireMoney } = require('../utils/money');
 
@@ -39,7 +40,18 @@ function parseDay(value) {
   return { year: parseYear(year), month, day };
 }
 
-function parseEntryInput(body = {}) {
+/* Kullanıcının eklediği alanlar ayarlar belgesinde durur. */
+async function customCategories() {
+  const doc = await Setting.findOne({ key: 'app' }).lean();
+  return (doc?.ledgerCategories || []).map((item) => ({ key: item.key, label: item.label }));
+}
+
+function slugify(label) {
+  const map = { ç: 'c', ğ: 'g', ı: 'i', ö: 'o', ş: 's', ü: 'u' };
+  return String(label).toLocaleLowerCase('tr-TR').replace(/[çğıöşü]/g, (c) => map[c]).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 20);
+}
+
+function parseEntryInput(body = {}, allowed = LEDGER_CATEGORY_KEYS) {
   const title = String(body.title || '').trim();
   if (!title || title.length > 120) throw new Error('Gider başlığı 1-120 karakter olmalı.');
   return {
@@ -47,7 +59,7 @@ function parseEntryInput(body = {}) {
     amount: requireMoney(body.amount, 'expense'),
     ...parseDay(body.date),
     note: String(body.note || '').trim().slice(0, 240),
-    category: LEDGER_CATEGORY_KEYS.includes(body.category) ? body.category : '',
+    category: allowed.includes(body.category) ? body.category : '',
   };
 }
 
@@ -59,6 +71,34 @@ module.exports = async (req, res) => {
 
   try {
     if (mongoose.connection.readyState !== 1) await connectDB();
+
+    const action = String(req.query.action || '');
+    // Alan (kategori) yönetimi: POST ?action=categories { label } ekler,
+    // DELETE ?action=categories&key=… kaldırır (kayıtlar "Diğer"e düşer).
+    if (action === 'categories') {
+      const current = await customCategories();
+      if (req.method === 'POST') {
+        const label = String(req.body?.label || '').trim().slice(0, 24);
+        if (!label) return res.status(400).json({ error: 'Alan adı yazılmalı.' });
+        if (current.length >= 20) return res.status(400).json({ error: 'En fazla 20 alan eklenebilir.' });
+        if (current.some((item) => item.label.toLocaleLowerCase('tr-TR') === label.toLocaleLowerCase('tr-TR'))) {
+          return res.status(400).json({ error: 'Bu alan zaten var.' });
+        }
+        let key = 'k-' + (slugify(label) || 'alan');
+        while (current.some((item) => item.key === key) || LEDGER_CATEGORY_KEYS.includes(key)) key += '-';
+        const next = [...current, { key, label }];
+        await Setting.findOneAndUpdate({ key: 'app' }, { $set: { ledgerCategories: next } }, { upsert: true });
+        return res.status(201).json({ categories: next, category: { key, label } });
+      }
+      if (req.method === 'DELETE') {
+        const key = String(req.query.key || '');
+        const next = current.filter((item) => item.key !== key);
+        await Setting.findOneAndUpdate({ key: 'app' }, { $set: { ledgerCategories: next } }, { upsert: true });
+        await LedgerEntry.updateMany({ category: key }, { $set: { category: '' } });
+        return res.status(200).json({ categories: next });
+      }
+      return res.status(405).json({ error: 'Method not allowed' });
+    }
 
     if (req.method === 'GET') {
       const year = parseYear(req.query.year);
@@ -79,6 +119,7 @@ module.exports = async (req, res) => {
       return res.status(200).json({
         year,
         entries: entries.map(serializeEntry),
+        categories: await customCategories(),
         summary: {
           total: summary.reduce((sum, item) => sum + item.total, 0),
           count: summary.reduce((sum, item) => sum + item.count, 0),
@@ -88,7 +129,8 @@ module.exports = async (req, res) => {
     }
 
     if (req.method === 'POST') {
-      const entry = await LedgerEntry.create(parseEntryInput(req.body));
+      const custom = await customCategories();
+      const entry = await LedgerEntry.create(parseEntryInput(req.body, [...LEDGER_CATEGORY_KEYS, ...custom.map((c) => c.key)]));
       return res.status(201).json({ entry: serializeEntry(entry) });
     }
 
@@ -102,7 +144,8 @@ module.exports = async (req, res) => {
       return res.status(200).json({ entry: serializeEntry(entry) });
     }
 
-    Object.assign(entry, parseEntryInput(req.body));
+    const custom = await customCategories();
+    Object.assign(entry, parseEntryInput(req.body, [...LEDGER_CATEGORY_KEYS, ...custom.map((c) => c.key)]));
     await entry.save();
     return res.status(200).json({ entry: serializeEntry(entry) });
   } catch (error) {

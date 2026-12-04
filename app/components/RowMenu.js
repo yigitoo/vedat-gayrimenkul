@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { DotsThree } from "@phosphor-icons/react";
+import { CaretDown, DotsThree } from "@phosphor-icons/react";
 
 /* Satır menüsü (⋯): ikincil işlemler burada durur, satırda yalnız ana işlem
    görünür. Dışarı tıklayınca ya da Esc ile kapanır; klavyeyle gezilebilir. */
-export default function RowMenu({ label, items }) {
+export default function RowMenu({ label, items, buttonLabel, buttonIcon: ButtonIcon, buttonClass = "btn btn-primary btn-wide", align = "right" }) {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
 
@@ -28,18 +28,32 @@ export default function RowMenu({ label, items }) {
   const visible = items.filter(Boolean);
   return (
     <div className={"row-menu" + (open ? " is-open" : "")} ref={ref}>
-      <button
-        type="button"
-        className="icon-btn row-menu-btn"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-label={label}
-        onClick={() => setOpen((value) => !value)}
-      >
-        <DotsThree weight="bold" />
-      </button>
+      {buttonLabel ? (
+        <button
+          type="button"
+          className={buttonClass}
+          aria-haspopup="menu"
+          aria-expanded={open}
+          onClick={() => setOpen((value) => !value)}
+        >
+          {ButtonIcon ? <ButtonIcon weight="bold" /> : null}
+          {buttonLabel}
+          <CaretDown weight="bold" className="row-menu-caret" />
+        </button>
+      ) : (
+        <button
+          type="button"
+          className="icon-btn row-menu-btn"
+          aria-haspopup="menu"
+          aria-expanded={open}
+          aria-label={label}
+          onClick={() => setOpen((value) => !value)}
+        >
+          <DotsThree weight="bold" />
+        </button>
+      )}
       {open ? (
-        <div className="row-menu-list glass" role="menu">
+        <div className={"row-menu-list glass" + (align === "left" ? " is-left" : "")} role="menu">
           {visible.map((item) => {
             const Icon = item.icon;
             return (

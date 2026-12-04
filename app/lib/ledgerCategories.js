@@ -8,6 +8,7 @@ import {
   ShoppingCart,
   Stamp,
   Taxi,
+  Tag,
   TShirt,
 } from "@phosphor-icons/react";
 
@@ -27,21 +28,58 @@ export const LEDGER_CATEGORIES = [
   { key: "diger", label: "Diğer", icon: DotsThreeCircle, words: [] },
 ];
 
-const BY_KEY = new Map(LEDGER_CATEGORIES.map((item) => [item.key, item]));
+const BUILT_IN = new Map(LEDGER_CATEGORIES.map((item) => [item.key, item]));
+let custom = [];
+let byKey = new Map(BUILT_IN);
+let learned = new Map();
+
+const norm = (value) => String(value || "").toLocaleLowerCase("tr-TR").replace(/\s+/g, " ").trim();
+
+/* Kullanıcının eklediği alanlar (sunucudan gelir). "Diğer" hep sonda kalır. */
+export function setCustomCategories(list = []) {
+  custom = list.map((item) => ({ key: item.key, label: item.label, icon: Tag, words: [], custom: true }));
+  byKey = new Map([...BUILT_IN, ...custom.map((item) => [item.key, item])]);
+}
+
+export function allCategories() {
+  const builtIns = LEDGER_CATEGORIES.filter((item) => item.key !== "diger");
+  return [...builtIns, ...custom, BUILT_IN.get("diger")];
+}
+
+/* Geçmişten öğren: alanı elle seçilmiş kayıtların başlığı (ve ilk kelimesi)
+   o alana bağlanır. Aynı başlık yeniden yazılınca o alan önerilir. */
+export function learnFrom(entries = []) {
+  const map = new Map();
+  const sorted = [...entries].sort((a, b) => (a.year - b.year) || (a.month - b.month) || (a.day - b.day));
+  for (const entry of sorted) {
+    if (!entry.category || !byKey.has(entry.category) || entry.category === "diger") continue;
+    const title = norm(entry.title);
+    if (!title) continue;
+    map.set(title, entry.category);
+    const first = title.split(" ")[0];
+    if (first.length >= 3 && !map.has("1:" + first)) map.set("1:" + first, entry.category);
+    else if (first.length >= 3) map.set("1:" + first, entry.category);
+  }
+  learned = map;
+}
 
 export function guessCategory(title) {
-  const text = " " + String(title || "").toLocaleLowerCase("tr-TR") + " ";
+  const t = norm(title);
+  if (learned.has(t)) return learned.get(t);
+  const first = t.split(" ")[0];
+  if (first && learned.has("1:" + first)) return learned.get("1:" + first);
+  const text = " " + t + " ";
   for (const item of LEDGER_CATEGORIES) {
     if (item.words.some((word) => text.includes(word))) return item.key;
   }
   return "diger";
 }
 
-// Kayıtlı alan; yoksa başlıktan tahmin.
+// Kayıtlı alan; yoksa başlıktan (önce geçmişten) tahmin.
 export function categoryOf(entry) {
-  return BY_KEY.has(entry.category) ? entry.category : guessCategory(entry.title);
+  return byKey.has(entry.category) ? entry.category : guessCategory(entry.title);
 }
 
 export function categoryInfo(key) {
-  return BY_KEY.get(key) || BY_KEY.get("diger");
+  return byKey.get(key) || BUILT_IN.get("diger");
 }

@@ -11,28 +11,36 @@ import {
   Plus,
   Trash,
 } from "@phosphor-icons/react";
-import { downloadCsv, formatCurrency, formatDate, formatMoneyShort } from "../lib/client";
+import RowMenu from "./RowMenu";
+import { cleanNote, downloadCsv, formatCurrency, formatDate, formatMoneyShort } from "../lib/client";
 
 const MONTH_LONG = [
   "Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran",
   "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık",
 ];
 
-/* Aidat kutucuğu sözleşme tarihine bakmaz: ödeme alındıysa yeşil,
-   alınmadıysa işaretlenmedi olarak kalır. */
+/* Aidat kutucuğu: ödendiyse yeşil; başlangıçtan önce / bitişten sonra
+   (kapsam dışı) pasif "—"; günü geçtiyse gecikti; değilse bekliyor. */
 const CELL = {
   paid: { label: "Ödendi", glyph: CheckCircle },
-  unmarked: { label: "İşaretlenmedi", glyph: Plus },
+  overdue: { label: "Gecikti", glyph: Clock },
+  pending: { label: "Bekliyor", glyph: Clock },
+  outside: { label: "Kapsam dışı", glyph: null },
 };
 
 function cellState(cell) {
-  return cell.paid ? "paid" : "unmarked";
+  if (cell.paid) return "paid";
+  if (!cell.covered) return "outside";
+  if (cell.status === "overdue") return "overdue";
+  return "pending";
 }
 
 function cellTitle(row, cell) {
   const period = MONTH_LONG[cell.month - 1];
   const state = CELL[cellState(cell)].label;
-  const tail = cell.paid ? "Tutarı düzeltmek için dokunun." : "Ödendi olarak işaretlemek için dokunun.";
+  const tail = cell.paid
+    ? "Tutarı düzeltmek için dokunun."
+    : cell.covered ? "Ödendi olarak işaretlemek için dokunun." : "Bu ay aidat dönemi dışında.";
   return `${row.label} · ${period} · ${state} · ${formatCurrency(cell.amount)}. ${tail}`;
 }
 
@@ -109,113 +117,90 @@ export default function DuesView({
 
       <div className="pg-legend" role="note">
         <span className="pg-key state-paid"><CheckCircle weight="fill" />Ödendi</span>
-        <span className="pg-key state-pending"><Plus weight="bold" />İşaretlenmedi</span>
+        <span className="pg-key state-overdue"><Clock weight="fill" />Gecikti</span>
+        <span className="pg-key state-pending"><Clock weight="fill" />Bekliyor</span>
         <span className="pg-hint">
-          Boş aya dokunun: ödendi işaretlenir ve gider kaydı oluşur. Dolu aya dokunun: tutarı düzeltin.
+          Boş kareye dokun: ödendi işaretlenir, gider kaydı oluşur. Dolu kareye dokun: tutarı düzelt. "—" dönem dışı.
         </span>
       </div>
 
       {grid.rows.length ? (
-        <div className="pg-list">
-          {grid.rows.map((row, index) => (
-            <article
-              className={"pg-card glass" + (row.isActive ? "" : " is-muted")}
-              key={row.dueId}
-              style={{ "--i": index }}
-            >
-              <header className="pg-head">
-                <div className="pg-who">
-                  <span className="avatar"><Buildings weight="fill" /></span>
-                  <span className="who-copy">
-                    <strong>{row.label}</strong>
-                    <span>
-                      {[
-                        row.unit ? row.title : null,
-                        row.tenantName || "Genel gider",
-                        "her ayın " + row.dayOfMonth + ". günü",
-                        row.isActive ? null : "duraklatıldı",
-                      ].filter(Boolean).join(" · ")}
-                    </span>
+        <div className="pg-table glass" role="table" aria-label={grid.year + " aidat tablosu"}>
+          {grid.rows.map((row) => {
+            const covered = row.months.filter((cell) => cell.covered).length;
+            const meta = [
+              row.unit ? row.title : null,
+              row.tenantName || "Genel gider",
+              "ayın " + row.dayOfMonth + ". günü",
+              row.isActive ? null : "duraklatıldı",
+            ].filter(Boolean).join(" · ");
+            return (
+              <div className={"pg-row" + (row.isActive ? "" : " is-muted")} role="row" key={row.dueId}>
+                <div className="pg-name" role="rowheader">
+                  <strong>{row.label}</strong>
+                  <span>{meta}</span>
+                </div>
+
+                <div className="pg-squares" role="group" aria-label={row.label + " · " + grid.year + " ayları"}>
+                  {row.months.map((cell) => {
+                    const state = cellState(cell);
+                    const info = CELL[state];
+                    const Glyph = info.glyph;
+                    const key = row.dueId + ":" + cell.month;
+                    const isPending = pending === key;
+                    const passive = state === "outside";
+                    return (
+                      <button
+                        key={cell.month}
+                        type="button"
+                        className={
+                          "pg-sq state-" + state +
+                          (isPending ? " is-pending" : "") +
+                          (grid.currentMonth === cell.month ? " is-now" : "")
+                        }
+                        onClick={() => onToggle(row, cell)}
+                        disabled={isPending || passive}
+                        aria-pressed={cell.paid}
+                        aria-label={cellTitle(row, cell)}
+                        title={cellTitle(row, cell)}
+                      >
+                        <span className="pg-sq-month">{cell.label}</span>
+                        <span className="pg-sq-amount num">{passive ? "—" : formatMoneyShort(cell.amount)}</span>
+                        {Glyph ? <Glyph weight={cell.paid ? "fill" : "bold"} className="pg-sq-glyph" /> : null}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="pg-sum">
+                  <strong className="num">{formatCurrency(row.settled)}</strong>
+                  <span className="num">
+                    {row.paidMonths}/{covered} ay · {formatMoneyShort(row.amount)}
+                    {row.outstanding ? <em className="tone-bad"> · {formatMoneyShort(row.outstanding)} açık</em> : null}
                   </span>
                 </div>
 
-                <div className="pg-figures">
-                  <div className="pg-money">
-                    <strong className="num">{formatCurrency(row.settled)}</strong>
-                    <span>{row.paidMonths}/12 ay · {formatCurrency(row.amount)} aylık</span>
-                  </div>
-                  <div className="pg-actions">
-                    <button className="btn btn-quiet btn-sm" type="button" onClick={() => onEdit(row)}>
-                      <PencilSimple weight="bold" />
-                      Düzenle
-                    </button>
-                    <button
-                      className="btn btn-quiet btn-sm"
-                      type="button"
-                      onClick={() => onToggleActive(row)}
-                      aria-pressed={!row.isActive}
-                    >
-                      <Clock weight="bold" />
-                      {row.isActive ? "Duraklat" : "Sürdür"}
-                    </button>
-                    <button className="btn btn-quiet btn-sm" type="button" onClick={() => onDelete(row)}>
-                      <Trash weight="bold" />
-                      Sil
-                    </button>
-                  </div>
-                </div>
-              </header>
+                <RowMenu
+                  label={row.label + " işlemleri"}
+                  items={[
+                    { label: "Düzenle", icon: PencilSimple, onClick: () => onEdit(row) },
+                    { label: row.isActive ? "Duraklat" : "Sürdür", icon: Clock, onClick: () => onToggleActive(row) },
+                    { label: "Sil", icon: Trash, tone: "bad", onClick: () => onDelete(row) },
+                  ]}
+                />
 
-              <div className="pg-track">
-                <div className={"spark " + (row.rate >= 100 ? "tone-ok" : "tone-accent")}>
-                  <i style={{ width: Math.min(row.rate, 100) + "%" }} />
-                </div>
-                <span className="pg-track-note">
-                  %{row.rate} ödendi
-                  {row.outstanding ? " · " + formatCurrency(row.outstanding) + " açık" : " · açık yok"}
-                </span>
+                {row.endDate || cleanNote(row.note) ? (
+                  <p className="pg-note">
+                    <Clock weight="fill" />
+                    {[
+                      row.endDate ? formatDate(row.startDate) + " – " + formatDate(row.endDate) + " arası geçerli" : null,
+                      cleanNote(row.note) || null,
+                    ].filter(Boolean).join(" · ")}
+                  </p>
+                ) : null}
               </div>
-
-              <div className="pg-months" role="group" aria-label={row.label + " · " + grid.year + " ayları"}>
-                {row.months.map((cell) => {
-                  const state = cellState(cell);
-                  const info = CELL[state];
-                  const Glyph = info.glyph;
-                  const key = row.dueId + ":" + cell.month;
-                  const isPending = pending === key;
-                  return (
-                    <button
-                      key={cell.month}
-                      type="button"
-                      className={
-                        "pg-cell state-" + state +
-                        (isPending ? " is-pending" : "") +
-                        (grid.currentMonth === cell.month ? " is-now" : "")
-                      }
-                      onClick={() => onToggle(row, cell)}
-                      disabled={isPending}
-                      aria-pressed={cell.paid}
-                      aria-label={cellTitle(row, cell)}
-                      title={cellTitle(row, cell)}
-                    >
-                      <span className="pg-cell-top">
-                        <span className="pg-cell-month">{cell.label}</span>
-                        <Glyph weight={cell.paid ? "fill" : "bold"} className="pg-cell-glyph" />
-                      </span>
-                      <span className="pg-cell-amount num">{formatMoneyShort(cell.amount)}</span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {row.endDate ? (
-                <p className="pg-note">
-                  <Clock weight="fill" />
-                  {formatDate(row.startDate)} – {formatDate(row.endDate)} arası geçerli
-                </p>
-              ) : null}
-            </article>
-          ))}
+            );
+          })}
         </div>
       ) : (
         <div className="empty">

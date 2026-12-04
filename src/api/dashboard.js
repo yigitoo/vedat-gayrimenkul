@@ -47,16 +47,48 @@ module.exports = async (req, res) => {
       .limit(12)
       .lean();
 
+    /* Önden ödeme (2-3 aylık peşin kira). Kutular hangi aya işaretlendiyse
+       kiracı o ay "ödendi" görünür; ama para geldiği ayın tahsilatıdır:
+       - Bu aya ait olup önceki bir ay gelen kısım bu ayın beklenen kirasından
+         düşer (zaten alınmış, beklenmiyor) ve bu ayın tahsilatına girmez.
+       - Bu ay gelip sonraki aylara işaretlenen kısım bu ayın tahsilatına eklenir.
+       Ay sınırları Türkiye saatine göre. */
+    const monthStart = new Date(Date.UTC(year, month - 1, 1) - 3 * 3600000);
+    const monthEnd = new Date(Date.UTC(year, month, 1) - 3 * 3600000);
+    const prepaidByTenant = {};
+    for (const payment of payments) {
+      if (payment.date && payment.date < monthStart) {
+        const key = payment.tenant.toString();
+        prepaidByTenant[key] = (prepaidByTenant[key] || 0) + payment.amount;
+      }
+    }
+    const prepaidIn = statuses.reduce(
+      (sum, item) => sum + Math.min(item.expected, prepaidByTenant[item.tenant._id.toString()] || 0),
+      0
+    );
+    const prepaidCount = statuses.filter((item) => prepaidByTenant[item.tenant._id.toString()] > 0).length;
+    const advancePayments = await Payment.find({
+      date: { $gte: monthStart, $lt: monthEnd },
+      $or: [{ year: { $gt: year } }, { year, month: { $gt: month } }],
+    }).lean();
+    const advanceReceived = advancePayments.reduce((sum, payment) => sum + payment.amount, 0);
+    const advanceMonths = new Set(advancePayments.map((p) => p.tenant + ':' + p.year + ':' + p.month)).size;
+
     // Ayın beklenen kirası kira geçmişinden gelir; ileri tarihli zam bu ayı şişirmez.
-    const totalExpected = statuses.reduce((sum, item) => sum + item.expected, 0);
-    const totalReceived = payments.reduce((sum, payment) => sum + payment.amount, 0);
+    const ownReceived = payments
+      .filter((payment) => !(payment.date && payment.date < monthStart))
+      .reduce((sum, payment) => sum + payment.amount, 0);
+    const totalExpected = statuses.reduce((sum, item) => sum + item.expected, 0) - prepaidIn;
+    const totalReceived = ownReceived + advanceReceived;
+    const partialReceived = statuses.filter((item) => item.partial).reduce((sum, item) => sum + item.totalPaid, 0);
     const paidCount = statuses.filter((item) => item.paid).length;
     const partialCount = statuses.filter((item) => item.partial).length;
     const overdueCount = statuses.filter((item) => item.status === 'overdue').length;
     const upcomingCount = statuses.filter((item) => item.status === 'upcoming').length;
+    // Oran yalnız bu ayın kendi kirasına bakar; önden alınan para oranı şişirmez.
     const collectionRate = totalExpected
-      ? Math.min(Math.round((totalReceived / totalExpected) * 100), 100)
-      : 0;
+      ? Math.min(Math.round((Math.min(ownReceived, totalExpected) / totalExpected) * 100), 100)
+      : statuses.length ? 100 : 0;
     const totalExpense = expenses.reduce((sum, expense) => sum + expense.amount, 0);
     // Gider notları (kişisel harcamalar) net kira gelirine karışmaz; Özet'te
     // ayrı satırda "gider notları sonrası" gösterilir.
@@ -81,7 +113,13 @@ module.exports = async (req, res) => {
       metrics: {
         totalExpected,
         totalReceived,
-        outstanding: Math.max(totalExpected - totalReceived, 0),
+        outstanding: statuses.reduce((sum, item) => sum + item.remaining, 0),
+        ownReceived,
+        advanceReceived,
+        advanceMonths,
+        prepaidIn,
+        prepaidCount,
+        partialReceived,
         collectionRate,
         tenantCount: tenants.length,
         paidCount,
