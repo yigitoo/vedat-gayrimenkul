@@ -532,17 +532,7 @@ function MonthPulse({ metrics, period, statuses = [] }) {
     : metrics.overdueCount || 0;
   const items = [
     { key: "expected", label: "Beklenen kira", value: metrics.totalExpected, meta: metrics.tenantCount + " kiracı" },
-    {
-      key: "received",
-      label: "Tahsil edilen",
-      value: metrics.totalReceived,
-      meta:
-        [
-          metrics.prepaidIn ? formatCurrency(metrics.prepaidIn) + " önceden alındı" : "",
-          metrics.advanceReceived ? formatCurrency(metrics.advanceReceived) + " önden dahil" : "",
-        ]
-          .filter(Boolean)
-          .join(" · ") || "%" + rate + " tamamlandı",
+    { key: "received", label: "Tahsil edilen", value: metrics.totalReceived, meta: "%" + rate + " tamamlandı",
       tone: "ok",
     },
     {
@@ -817,8 +807,6 @@ function OverviewView({ data, busy, raises, todayList, onGoTenants, onGoPayments
           <span className="ov-hero-rate num">
             %{rate} · {metrics.paidCount}/{metrics.tenantCount} kiracı tamam
             {paidPartial > 0 ? " · " + formatCurrency(paidPartial) + " kısmi ödeme dahil" : ""}
-            {metrics.advanceReceived > 0 ? " · " + formatCurrency(metrics.advanceReceived) + " önden ödeme dahil" : ""}
-            {metrics.prepaidIn > 0 ? " · " + formatCurrency(metrics.prepaidIn) + " önceden alındı" : ""}
           </span>
           <dl className="ov-mini">
             <div>
