@@ -82,10 +82,10 @@ module.exports = async (req, res) => {
     const partialCount = statuses.filter((item) => item.partial).length;
     const overdueCount = statuses.filter((item) => item.status === 'overdue').length;
     const upcomingCount = statuses.filter((item) => item.status === 'upcoming').length;
-    // Oran yalnız bu ayın kendi kirasına bakar (önceden alınanlar dahil);
-    // sonraki aylar için gelen para oranı şişirmez.
+    // Çubuk bu ay eline geçen bütün kirayı gösterir: bu ayın kirası
+    // (önceden alınanlar dahil) + bu ay gelip sonraki aylara işaretlenen önden ödemeler.
     const collectionRate = totalExpected
-      ? Math.min(Math.round((Math.min(ownReceived, totalExpected) / totalExpected) * 100), 100)
+      ? Math.min(Math.round((totalReceived / totalExpected) * 100), 100)
       : statuses.length ? 100 : 0;
     const totalExpense = expenses.reduce((sum, expense) => sum + expense.amount, 0);
     // Gider notları (kişisel harcamalar) net kira gelirine karışmaz; Özet'te
