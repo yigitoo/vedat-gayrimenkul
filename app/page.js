@@ -739,7 +739,7 @@ function greeting(date = new Date()) {
    net kira geliri, gider notları sonrası) ve dört durum kutusu; zam
    önerileri tek satır (tam liste Kiracılar'da); bekleyen kiralar en üstte,
    gecikenler başta; yanda gündem ve son ödemeler. */
-function OverviewView({ data, busy, raises, todayList, onGoTenants, onGoPayments, onPay, onOpenTenant, onGoReports }) {
+function OverviewView({ data, busy, raises, todayList, onGoTenants, onGoPayments, onPay, onOpenTenant, onGoReports, onGoView, onAddLedger }) {
   const metrics = data.metrics;
   const statuses = data.statuses || [];
   const rate = Math.min(Math.max(metrics.collectionRate || 0, 0), 100);
@@ -749,7 +749,6 @@ function OverviewView({ data, busy, raises, todayList, onGoTenants, onGoPayments
   const sumOf = (list, key) => list.reduce((total, item) => total + (item[key] || 0), 0);
   const groups = [
     { key: "paid", label: "Ödendi", tone: "ok", icon: CheckCircle, list: statuses.filter((item) => item.paid), amountKey: "totalPaid" },
-    { key: "partial", label: "Eksik", tone: "warn", icon: WarningCircle, list: statuses.filter((item) => item.partial && !item.paid), amountKey: "remaining" },
     { key: "overdue", label: "Geciken", tone: "bad", icon: WarningCircle, list: statuses.filter((item) => item.status === "overdue"), amountKey: "remaining" },
     // Yaklaşan: tahsilat gününe 3 gün ya da daha az kalan (bugün dahil), ödenmemiş kiralar.
     { key: "upcoming", label: "Yaklaşan", tone: "calm", icon: Clock, list: statuses.filter(isSoon), amountKey: "remaining" },
@@ -862,6 +861,43 @@ function OverviewView({ data, busy, raises, todayList, onGoTenants, onGoPayments
               </button>
             );
           })}
+          <button
+            type="button"
+            role="listitem"
+            className="ov-mini-status is-link tone-card-accent"
+            onClick={onAddLedger}
+            aria-label="Gider gir: Gider notlarında yeni kayıt"
+          >
+            <span className="tone-accent"><Plus weight="bold" />Gider gir</span>
+            <strong className="num">{formatCurrency(metrics.ledgerTotal || 0)}</strong>
+            <small>bu ayki gider notu · yaz</small>
+          </button>
+          <button
+            type="button"
+            role="listitem"
+            className="ov-mini-status is-link"
+            onClick={() => onGoView("bus")}
+            aria-label="Otobüs sayfasına git"
+          >
+            <span><Bus weight="fill" />Otobüs</span>
+            <strong>Hat defteri</strong>
+            <small>hasılat ve masraf</small>
+          </button>
+          <button
+            type="button"
+            role="listitem"
+            className="ov-mini-status is-link"
+            onClick={() => onGoView("dues")}
+            aria-label="Aidat sayfasına git"
+          >
+            <span><Buildings weight="fill" />Aidat</span>
+            <strong className="num">{metrics.dueOutstanding ? formatCurrency(metrics.dueOutstanding) : "Tamam"}</strong>
+            <small>
+              {metrics.dueOutstanding
+                ? (metrics.dueOverdueCount ? metrics.dueOverdueCount + " gecikmiş · " : "") + "açık aidat"
+                : "bu ayın aidatı ödendi"}
+            </small>
+          </button>
         </div>
       </section>
 
@@ -1993,6 +2029,21 @@ export default function Page() {
     setPeriod({ month: date.getMonth() + 1, year: date.getFullYear() });
   }
 
+  /* Özet › "Gider gir": Gider notlarına gider ve hızlı giriş satırının
+     "Ne için" kutusuna odaklanır (sayfa yüklenene kadar kısa bekler). */
+  function openLedgerEntry() {
+    goTo("ledger");
+    let tries = 0;
+    const focus = () => {
+      const input = document.getElementById("ledger-title");
+      if (input) {
+        input.scrollIntoView({ block: "center", behavior: "smooth" });
+        input.focus({ preventScroll: true });
+      } else if (tries++ < 30) window.setTimeout(focus, 100);
+    };
+    window.setTimeout(focus, 50);
+  }
+
   /* Özet kartından ilgili listeye: Geciken → Günlük tahsilat (Gecikenler
      en üstte); Ödendi / Eksik / Yaklaşan → Dönem defteri o filtreyle. */
   function openPaymentsFor(target) {
@@ -2778,6 +2829,8 @@ export default function Page() {
               onGoTenants={() => goTo("tenants")}
               onGoPayments={openPaymentsFor}
               onGoReports={() => goTo("reports")}
+              onGoView={goTo}
+              onAddLedger={openLedgerEntry}
               onPay={(tenantId) => setModal({ type: "payment", tenantId })}
               onOpenTenant={openTenantById}
             />

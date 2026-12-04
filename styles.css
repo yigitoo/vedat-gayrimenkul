@@ -4886,6 +4886,10 @@ body, .rail, .topbar, .tile, .panel, .row, .btn, .rail-link, .tab {
 .ov-mini-status > span svg { width: 14px; height: 14px; }
 .ov-mini-status strong { font-size: 22px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; }
 .ov-mini-status small { font-size: var(--fs-xs); color: var(--text-3); }
+/* Özet kısayolları (Gider gir, Otobüs, Aidat): durum kartlarıyla aynı kalıp, yazı başlığı daha küçük. */
+.ov-mini-status.is-link strong:not(.num) { font-size: var(--fs-md); padding: 4px 0 3px; }
+.ov-mini-status.is-link > span:not([class]) { color: var(--text-2); }
+.ov-mini-status.tone-card-accent { border-color: var(--accent-line); }
 .ov-raise-line {
   display: flex;
   align-items: center;
