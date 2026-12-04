@@ -61,9 +61,6 @@ export default function PaymentGrid({
   onExportYearChange,
   onToggle,
   onArchive,
-  onMarkDueToday,
-  dueTodayCount = 0,
-  markingDue = false,
   onOpenTenant,
   onPay,
   onDefer,
@@ -207,19 +204,6 @@ export default function PaymentGrid({
         <span className="pg-key state-pending"><Clock weight="fill" />Bekliyor</span>
         <span className="pg-hint">Boş kareye dokun: ödendi. Dolu kareye dokun: tutarı düzelt. Diğer işlemler ⋯ menüsünde.</span>
       </div>
-
-      {dueTodayCount ? (
-        <div className="pg-bulkbar">
-          <span>
-            <Clock weight="bold" />
-            Bugün vadesi gelen <strong className="num">{dueTodayCount}</strong> kira
-          </span>
-          <button className={"btn btn-glass btn-sm" + (markingDue ? " is-busy" : "")} type="button" onClick={onMarkDueToday} disabled={markingDue}>
-            <CheckCircle weight="bold" />
-            Hepsini ödendi işaretle
-          </button>
-        </div>
-      ) : null}
 
       {rows.length ? (
         <div className="pg-table glass" role="table" aria-label="Kira yılı tablosu">

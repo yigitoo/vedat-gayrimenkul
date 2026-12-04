@@ -4924,9 +4924,6 @@ body, .rail, .topbar, .tile, .panel, .row, .btn, .rail-link, .tab {
 /* ---------- 62. Ödemeler: sık tablo ---------- */
 /* Satır = kiracı, 12 renkli kare = kira yılının ayları. Ad ve alt bilgi tek
    satırda; ikincil işlemler ⋯ menüsünde. 40 kiracı tek ekrana sığar. */
-.pg-bulkbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--a-2); padding: var(--a-2) var(--a-3); border-radius: var(--r-2); border: 1px solid var(--accent-line); background: var(--accent-soft); font-size: var(--fs-sm); }
-.pg-bulkbar span { display: inline-flex; align-items: center; gap: 6px; }
-.pg-bulkbar svg { width: 16px; height: 16px; }
 .pg-table { display: grid; border-radius: var(--r-3); padding: 0; overflow: visible; }
 .pg-row {
   display: grid;

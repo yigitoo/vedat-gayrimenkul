@@ -2263,73 +2263,6 @@ export default function Page() {
     }
   }
 
-  /* Yıl tablosu: bugün vadesi gelen (ödenmemiş) bütün kiraları tek seferde
-     ödendi işaretler; "Geri al" hepsini birlikte siler. */
-  const [markingDue, setMarkingDue] = useState(false);
-  const dueTodayCells = useMemo(() => {
-    const list = [];
-    for (const row of grid?.rows || []) {
-      for (const cell of row.months) {
-        if (cell.daysUntilDue === 0 && cell.status !== "paid" && cell.status !== "outside") {
-          list.push({ row, cell });
-        }
-      }
-    }
-    return list;
-  }, [grid]);
-
-  async function markDueToday() {
-    if (!dueTodayCells.length) return;
-    setMarkingDue(true);
-    const created = [];
-    const markedTenants = new Set();
-    try {
-      for (const { row, cell } of dueTodayCells) {
-        const result = await apiRequest(
-          "/api/payments",
-          {
-            method: "POST",
-            body: JSON.stringify({ tenantId: row.tenantId, month: cell.month, year: cell.year || grid.year, fill: true }),
-          },
-          token
-        );
-        if (result.payment?.id && !result.skipped) {
-          created.push(result.payment.id);
-          markedTenants.add(row.tenantId);
-        }
-      }
-      setFlash({
-        tone: "ok",
-        message: created.length + " kira ödendi işaretlendi.",
-        action: created.length
-          ? {
-              label: "Geri al",
-              run: async () => {
-                try {
-                  for (const id of created) {
-                    await apiRequest("/api/payments?id=" + id, { method: "DELETE" }, token);
-                  }
-                  setGridStamp((value) => value + 1);
-                  setRaiseStamp((value) => value + 1);
-                  await reload();
-                } catch (error) {
-                  setFlash({ tone: "bad", message: error.message });
-                }
-              },
-            }
-          : null,
-      });
-    } catch (error) {
-      setFlash({ tone: "bad", message: (created.length ? created.length + " kira işaretlendi, sonra hata: " : "") + error.message });
-    } finally {
-      setMarkingDue(false);
-      setGridStamp((value) => value + 1);
-      // Zam sorusu yalnız gerçekten işaretlenen kiracılar için açılabilir.
-      markedTenants.forEach((tenantId) => watchRaise(tenantId));
-      await reload();
-    }
-  }
-
   /* Bugün listesinden "Ödendi": dönemin açığı kadar tek kayıt düşer,
      yıl tablosundaki kutucuk işaretlemesiyle aynı istek. */
   async function markTodayItem(item) {
@@ -2916,9 +2849,6 @@ export default function Page() {
                   exportYear={gridYear}
                   onExportYearChange={setGridYear}
                   onToggle={toggleGridCell}
-                  onMarkDueToday={markDueToday}
-                  dueTodayCount={dueTodayCells.length}
-                  markingDue={markingDue}
                   onArchive={(row) => {
                     setPaymentQuery(row.name);
                     setPaymentTab("archive");
