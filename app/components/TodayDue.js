@@ -1,7 +1,7 @@
 "use client";
 
 import { CalendarCheck, CheckCircle, Clock, MagnifyingGlass, Plus, Receipt, UserPlus, WarningCircle } from "@phosphor-icons/react";
-import { formatCurrency, formatDate, formatShortDate, initials, matchesSearch, normalizeSearch } from "../lib/client";
+import { cleanNote, formatCurrency, formatDate, formatShortDate, initials, matchesSearch, normalizeSearch } from "../lib/client";
 import { RaiseSuggestions } from "./Raises";
 
 const MONTH_LONG = [
@@ -23,7 +23,7 @@ function DueRow({ item, index, pending, onMark, onPay }) {
         <span className="avatar">{initials(item.name)}</span>
         <div className="who-copy">
           <strong>{item.name}</strong>
-          <span>{item.address}</span>
+          {cleanNote(item.address) ? <span>{cleanNote(item.address)}</span> : null}
         </div>
       </div>
       <div className="row-status">

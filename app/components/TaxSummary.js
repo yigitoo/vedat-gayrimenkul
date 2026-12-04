@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Bank, CalendarCheck, CaretLeft, CaretRight, CheckCircle, Info, Receipt, Scales, WarningCircle } from "@phosphor-icons/react";
-import { apiRequest, formatCurrency, isPrivate, parseMoney } from "../lib/client";
+import { apiRequest, cleanNote, formatCurrency, isPrivate, parseMoney } from "../lib/client";
 import { incomeTax, rentTax } from "../lib/tax";
 
 /* Kira geliri vergi özeti (konut). Takvimde o yılın aylarına işaretlenen
@@ -442,7 +442,7 @@ export default function TaxSummary({ token, onFlash }) {
               <li key={row.id}>
                 <span className="tax-tenant-name">
                   <strong>{row.name}</strong>
-                  <small>{row.address}{row.isActive ? "" : " · arşiv"}</small>
+                  <small>{cleanNote(row.address)}{row.isActive ? "" : (cleanNote(row.address) ? " · " : "") + "arşiv"}</small>
                 </span>
                 <span className="num">{row.count} ödeme</span>
                 <strong className="num">{formatCurrency(row.total)}</strong>

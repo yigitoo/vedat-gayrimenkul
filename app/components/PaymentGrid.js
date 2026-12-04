@@ -14,7 +14,9 @@ import {
   Plus,
   WarningCircle,
 } from "@phosphor-icons/react";
+import RowMenu from "./RowMenu";
 import {
+  cleanNote,
   formatCurrency,
   formatDate,
   formatMoneyShort,
@@ -34,9 +36,10 @@ const CELL = {
   paid: { label: "Ödendi", glyph: CheckCircle },
   partial: { label: "Eksik ödeme", glyph: WarningCircle },
   overdue: { label: "Gecikti", glyph: WarningCircle },
-  upcoming: { label: "Yaklaşıyor", glyph: Clock },
-  pending: { label: "Ödenecek", glyph: Plus },
-  future: { label: "Sırada", glyph: Plus },
+  // Henüz ödenmemiş ama gecikmemiş her ay aynı "Bekliyor" simgesiyle.
+  upcoming: { label: "Bekliyor", glyph: Clock },
+  pending: { label: "Bekliyor", glyph: Clock },
+  future: { label: "Bekliyor", glyph: Clock },
   outside: { label: "Sözleşme öncesi", glyph: Minus },
 };
 
@@ -58,6 +61,9 @@ export default function PaymentGrid({
   onExportYearChange,
   onToggle,
   onArchive,
+  onMarkDueToday,
+  dueTodayCount = 0,
+  markingDue = false,
   onOpenTenant,
   onPay,
   onDefer,
@@ -199,118 +205,96 @@ export default function PaymentGrid({
         <span className="pg-key state-partial"><WarningCircle weight="fill" />Eksik</span>
         <span className="pg-key state-overdue"><WarningCircle weight="fill" />Gecikti</span>
         <span className="pg-key state-pending"><Clock weight="fill" />Bekliyor</span>
-        <span className="pg-hint">Boş aya dokunun: ödendi işaretlenir. Dolu aya dokunun: tutarı düzeltin.</span>
+        <span className="pg-hint">Boş kareye dokun: ödendi. Dolu kareye dokun: tutarı düzelt. Diğer işlemler ⋯ menüsünde.</span>
       </div>
 
+      {dueTodayCount ? (
+        <div className="pg-bulkbar">
+          <span>
+            <Clock weight="bold" />
+            Bugün vadesi gelen <strong className="num">{dueTodayCount}</strong> kira
+          </span>
+          <button className={"btn btn-glass btn-sm" + (markingDue ? " is-busy" : "")} type="button" onClick={onMarkDueToday} disabled={markingDue}>
+            <CheckCircle weight="bold" />
+            Hepsini ödendi işaretle
+          </button>
+        </div>
+      ) : null}
+
       {rows.length ? (
-        <div className="pg-list">
-          {rows.map((row, index) => (
-            <article className="pg-card glass" key={row.tenantId} style={{ "--i": index }}>
-              <header className="pg-head">
-                <button className="pg-who" type="button" onClick={() => onOpenTenant(row.tenantId)}>
-                  <span className="avatar">{initials(row.name)}</span>
-                  <span className="who-copy">
-                    <strong>{row.name}</strong>
-                    <span>{row.address}</span>
-                  </span>
-                  <ArrowUpRight weight="bold" className="pg-go" />
+        <div className="pg-table glass" role="table" aria-label="Kira yılı tablosu">
+          {rows.map((row) => {
+            const note = cleanNote(row.address);
+            return (
+              <div className="pg-row" role="row" key={row.tenantId}>
+                <button className="pg-name" type="button" onClick={() => onOpenTenant(row.tenantId)} role="rowheader">
+                  <strong>{row.name}</strong>
+                  {note ? <span>{note}</span> : null}
+                  {row.period ? <small>{row.period.label}</small> : null}
                 </button>
 
-                <div className="pg-figures">
-                  <div className="pg-money">
-                    <strong className="num">{formatCurrency(row.received)}</strong>
-                    <span>
-                      {row.paidMonths}/12 ay · {formatCurrency(row.rentAmount)} aylık
-                    </span>
-                  </div>
-                  <div className="pg-actions">
-                    <button className="btn btn-quiet btn-sm" type="button" onClick={() => onBulk(row)}>
-                      <PencilSimple weight="bold" />
-                      Toplu düzelt
-                    </button>
-                    <button className="btn btn-quiet btn-sm" type="button" onClick={() => onDefer(row.tenantId)}>
-                      <Clock weight="bold" />
-                      Ertele
-                    </button>
-                    <button className="btn btn-glass btn-sm" type="button" onClick={() => onPay(row.tenantId)}>
-                      <Plus weight="bold" />
-                      Tutar gir
-                    </button>
-                  </div>
+                <div className="pg-squares" role="group" aria-label={row.name + " · " + (row.period ? row.period.label : year) + " ayları"}>
+                  {row.months.map((cell) => {
+                    const info = CELL[cell.status] || CELL.pending;
+                    const Glyph = info.glyph;
+                    const key = row.tenantId + ":" + (cell.year || year) + ":" + cell.month;
+                    const isPending = pending === key;
+                    const checked = cell.status === "paid";
+                    return (
+                      <button
+                        key={(cell.year || year) + "-" + cell.month}
+                        type="button"
+                        className={
+                          "pg-sq state-" + cell.status +
+                          (isPending ? " is-pending" : "") +
+                          (cell.isCurrent || (!cell.year && grid.currentMonth === cell.month) ? " is-now" : "")
+                        }
+                        onClick={() => onToggle(row, cell)}
+                        disabled={isPending}
+                        aria-pressed={checked}
+                        aria-label={cellTitle(row, cell)}
+                        title={cellTitle(row, cell)}
+                      >
+                        <span className="pg-sq-month">{(cell.label || "").split(" ")[0]}</span>
+                        <span className="pg-sq-amount num">{formatMoneyShort(cell.paid > 0 ? cell.paid : cell.expected)}</span>
+                        {cell.status === "outside" ? null : <Glyph weight={checked ? "fill" : "bold"} className="pg-sq-glyph" />}
+                      </button>
+                    );
+                  })}
                 </div>
-              </header>
 
-              {row.period ? (
-                <div className="pg-period">
-                  <span>
-                    <strong>Kira yılı</strong> {row.period.label}
-                    <small> · {row.period.number}. dönem</small>
+                <div className="pg-sum">
+                  <strong className="num">{formatCurrency(row.received)}</strong>
+                  <span className="num">
+                    {row.paidMonths}/12 · {formatMoneyShort(row.rentAmount)}
+                    {row.outstanding ? <em className="tone-bad"> · {formatMoneyShort(row.outstanding)} açık</em> : null}
                   </span>
-                  {row.archiveCount ? (
-                    <button className="btn btn-quiet btn-sm" type="button" onClick={() => onArchive(row)}>
-                      <Archive weight="bold" />
-                      Önceki dönemler ({row.archiveCount})
-                    </button>
-                  ) : null}
                 </div>
-              ) : null}
 
-              <div className="pg-track">
-                <div className={"spark " + (row.rate >= 100 ? "tone-ok" : "tone-accent")}>
-                  <i style={{ width: Math.min(row.rate, 100) + "%" }} />
-                </div>
-                <span className="pg-track-note">
-                  %{row.rate} tahsilat
-                  {row.outstanding ? " · " + formatCurrency(row.outstanding) + " açık" : " · açık yok"}
-                </span>
+                <RowMenu
+                  label={row.name + " işlemleri"}
+                  items={[
+                    { label: "Tutar gir", icon: Plus, onClick: () => onPay(row.tenantId) },
+                    { label: "Toplu düzelt", icon: PencilSimple, onClick: () => onBulk(row) },
+                    { label: "Ertele", icon: Clock, onClick: () => onDefer(row.tenantId) },
+                    row.archiveCount ? { label: "Önceki dönemler (" + row.archiveCount + ")", icon: Archive, onClick: () => onArchive(row) } : null,
+                    { label: "Kiracı dosyası", icon: ArrowUpRight, onClick: () => onOpenTenant(row.tenantId) },
+                  ]}
+                />
+
+                {row.months.some((cell) => cell.isDeferred) ? (
+                  <p className="pg-note">
+                    <Clock weight="fill" />
+                    Ertelenen:{" "}
+                    {row.months
+                      .filter((cell) => cell.isDeferred)
+                      .map((cell) => MONTH_LONG[cell.month - 1] + (cell.year ? " " + cell.year : "") + " → " + formatDate(cell.dueDate))
+                      .join(", ")}
+                  </p>
+                ) : null}
               </div>
-
-              <div className="pg-months" role="group" aria-label={row.name + " · " + (row.period ? row.period.label : year) + " ayları"}>
-                {row.months.map((cell) => {
-                  const info = CELL[cell.status] || CELL.pending;
-                  const Glyph = info.glyph;
-                  const key = row.tenantId + ":" + (cell.year || year) + ":" + cell.month;
-                  const isPending = pending === key;
-                  const checked = cell.status === "paid";
-                  return (
-                    <button
-                      key={(cell.year || year) + "-" + cell.month}
-                      type="button"
-                      className={
-                        "pg-cell state-" + cell.status +
-                        (isPending ? " is-pending" : "") +
-                        (cell.isCurrent || (!cell.year && grid.currentMonth === cell.month) ? " is-now" : "")
-                      }
-                      onClick={() => onToggle(row, cell)}
-                      disabled={isPending}
-                      aria-pressed={checked}
-                      aria-label={cellTitle(row, cell)}
-                      title={cellTitle(row, cell)}
-                    >
-                      <span className="pg-cell-top">
-                        <span className="pg-cell-month">{cell.label}</span>
-                        <Glyph weight={checked ? "fill" : "bold"} className="pg-cell-glyph" />
-                      </span>
-                      <span className="pg-cell-amount num">
-                        {formatMoneyShort(cell.paid > 0 ? cell.paid : cell.expected)}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {row.months.some((cell) => cell.isDeferred) ? (
-                <p className="pg-note">
-                  <Clock weight="fill" />
-                  Ertelenen dönem var:{" "}
-                  {row.months
-                    .filter((cell) => cell.isDeferred)
-                    .map((cell) => MONTH_LONG[cell.month - 1] + (cell.year ? " " + cell.year : "") + " → " + formatDate(cell.dueDate))
-                    .join(", ")}
-                </p>
-              ) : null}
-            </article>
-          ))}
+            );
+          })}
         </div>
       ) : needle ? (
         <div className="empty">

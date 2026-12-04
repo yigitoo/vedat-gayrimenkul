@@ -20,10 +20,14 @@ function normalizePeriod(month, year) {
 
 /* Ödeme tarihi dönemin içinde kalmalı: takvim ve raporlar tarihe bakıyor.
    İçinde bulunduğumuz aysa bugün, değilse o dönemin son ödeme günü. */
+/* Kutucukla işaretlenen ödemenin tarihi: bu ayın kirası bugün; geçmiş ayın
+   kirası o ayın vade günü. Gelecek aylar (önden ödeme) bugün yazılır: kayıt
+   ileri tarihli görünmesin ("Son ödemeler"de 15 Aralık gibi). */
 function periodPaymentDate(tenant, month, year) {
   const today = now();
   if (today.year() === year && today.month() + 1 === month) return today.toDate();
-  return new Date(getTenantDueInfo(tenant, month, year).dueDate);
+  const due = new Date(getTenantDueInfo(tenant, month, year).dueDate);
+  return due > today.toDate() ? today.toDate() : due;
 }
 
 async function findTenant(tenantId) {
