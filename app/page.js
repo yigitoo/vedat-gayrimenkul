@@ -1340,7 +1340,8 @@ export default function Page() {
 
   const [view, setView] = useState("overview");
   const [filter, setFilter] = useState("all");
-  const [paymentTab, setPaymentTab] = useState("today");
+  // Ödemeler her açılışta Yıl tablosuyla başlar.
+  const [paymentTab, setPaymentTab] = useState("grid");
   const [paymentQuery, setPaymentQuery] = useState("");
   const [gridYear, setGridYear] = useState(0);
   const [grid, setGrid] = useState(null);
@@ -1573,9 +1574,15 @@ export default function Page() {
     };
   }, [view, paymentTab, gridYear, gridStamp, token, signOut]);
 
-  // Bugün tahsil edilecekler: yalnız o sekme açıkken; her ödeme işleminde tazelenir.
+  // Ödemeler'den çıkınca sekme Yıl tablosuna döner; bir sonraki açılış hep oradan başlar.
   useEffect(() => {
-    if (view !== "payments" || paymentTab !== "today" || !token) return undefined;
+    if (view !== "payments") setPaymentTab("grid");
+  }, [view]);
+
+  // Bugün tahsil edilecekler: Ödemeler açıkken (sekme sayacı Yıl tablosunda da
+  // görünsün diye); her ödeme işleminde tazelenir.
+  useEffect(() => {
+    if (view !== "payments" || !token) return undefined;
     let cancelled = false;
     setTodayLoading(true);
     apiRequest("/api/payments?scope=today", {}, token)

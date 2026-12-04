@@ -123,7 +123,35 @@ export default function TodayDue({ data, busy, pending, raises, onRaise, onMark,
         </div>
       </div>
 
-      <RaiseSuggestions raises={raises} onOpen={onRaise} compact />
+      <section className="today-section" aria-labelledby="today-late-title">
+        <header className="today-head is-late">
+          <h2 id="today-late-title">
+            <WarningCircle weight="bold" />
+            Gecikenler
+          </h2>
+          <strong className="num">{formatCurrency(totals.overdueAmount || 0)}</strong>
+        </header>
+        <div className="rows">
+          {overdue.length ? (
+            overdue.map((item, index) => (
+              <DueRow
+                key={item.tenantId + item.year + item.month}
+                item={item}
+                index={index}
+                pending={pending}
+                onMark={onMark}
+                onPay={onPay}
+              />
+            ))
+          ) : (
+            <div className="empty">
+              {needle ? <MagnifyingGlass weight="duotone" /> : <CheckCircle weight="duotone" />}
+              <strong>{needle ? "Eşleşen gecikme yok" : "Geciken ödeme yok"}</strong>
+              <span>{needle ? "Aramayı temizleyip tekrar bak." : "Son günü geçen her dönem tahsil edilmiş."}</span>
+            </div>
+          )}
+        </div>
+      </section>
 
       <section className="today-section" aria-labelledby="today-due-title">
         <header className="today-head">
@@ -155,35 +183,8 @@ export default function TodayDue({ data, busy, pending, raises, onRaise, onMark,
         </div>
       </section>
 
-      <section className="today-section" aria-labelledby="today-late-title">
-        <header className="today-head is-late">
-          <h2 id="today-late-title">
-            <WarningCircle weight="bold" />
-            Gecikenler
-          </h2>
-          <strong className="num">{formatCurrency(totals.overdueAmount || 0)}</strong>
-        </header>
-        <div className="rows">
-          {overdue.length ? (
-            overdue.map((item, index) => (
-              <DueRow
-                key={item.tenantId + item.year + item.month}
-                item={item}
-                index={index}
-                pending={pending}
-                onMark={onMark}
-                onPay={onPay}
-              />
-            ))
-          ) : (
-            <div className="empty">
-              {needle ? <MagnifyingGlass weight="duotone" /> : <CheckCircle weight="duotone" />}
-              <strong>{needle ? "Eşleşen gecikme yok" : "Geciken ödeme yok"}</strong>
-              <span>{needle ? "Aramayı temizleyip tekrar bak." : "Son günü geçen her dönem tahsil edilmiş."}</span>
-            </div>
-          )}
-        </div>
-      </section>
+      {/* Zam önerileri en altta: önce gecikenler, sonra bugünün tahsilatı. */}
+      <RaiseSuggestions raises={raises} onOpen={onRaise} compact />
     </div>
   );
 }
