@@ -4866,7 +4866,7 @@ body, .rail, .topbar, .tile, .panel, .row, .btn, .rail-link, .tab {
 .ov-mini div { display: grid; gap: 1px; }
 .ov-mini dt { font-size: var(--fs-xs); color: var(--text-3); }
 .ov-mini dd { margin: 0; font-size: var(--fs-md); font-weight: 700; }
-.ov-strip-status { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--a-2); }
+.ov-strip-status { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--a-2); align-content: start; }
 .ov-mini-status {
   display: grid;
   gap: 2px;
@@ -4886,6 +4886,19 @@ body, .rail, .topbar, .tile, .panel, .row, .btn, .rail-link, .tab {
 .ov-mini-status > span svg { width: 14px; height: 14px; }
 .ov-mini-status strong { font-size: 22px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; }
 .ov-mini-status small { font-size: var(--fs-xs); color: var(--text-3); }
+/* Özet kısayolları (Gider gir, Otobüs, Aidat): durum kartlarının altında,
+   aynı üç sütunda küçük yönlendirme düğmeleri. */
+.ov-shortcuts { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--a-2); }
+.ov-shortcut {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 44px; padding: 0 var(--a-2);
+  border-radius: var(--r-2); border: 1px solid var(--line); background: var(--solid-2);
+  color: var(--text-2); font: inherit; font-size: var(--fs-sm); font-weight: 600; white-space: nowrap;
+  cursor: pointer; transition: border-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+}
+.ov-shortcut svg { width: 16px; height: 16px; flex: none; }
+.ov-shortcut:hover { border-color: var(--accent-line); color: var(--text); }
+.ov-shortcut.is-accent { color: var(--accent); border-color: var(--accent-line); background: var(--accent-soft); }
 .ov-raise-line {
   display: flex;
   align-items: center;
@@ -4920,9 +4933,6 @@ body, .rail, .topbar, .tile, .panel, .row, .btn, .rail-link, .tab {
 /* ---------- 62. Ödemeler: sık tablo ---------- */
 /* Satır = kiracı, 12 renkli kare = kira yılının ayları. Ad ve alt bilgi tek
    satırda; ikincil işlemler ⋯ menüsünde. 40 kiracı tek ekrana sığar. */
-.pg-bulkbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--a-2); padding: var(--a-2) var(--a-3); border-radius: var(--r-2); border: 1px solid var(--accent-line); background: var(--accent-soft); font-size: var(--fs-sm); }
-.pg-bulkbar span { display: inline-flex; align-items: center; gap: 6px; }
-.pg-bulkbar svg { width: 16px; height: 16px; }
 .pg-table { display: grid; border-radius: var(--r-3); padding: 0; overflow: visible; }
 .pg-row {
   display: grid;

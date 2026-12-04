@@ -739,7 +739,7 @@ function greeting(date = new Date()) {
    net kira geliri, gider notları sonrası) ve dört durum kutusu; zam
    önerileri tek satır (tam liste Kiracılar'da); bekleyen kiralar en üstte,
    gecikenler başta; yanda gündem ve son ödemeler. */
-function OverviewView({ data, busy, raises, todayList, onGoTenants, onGoPayments, onPay, onOpenTenant, onGoReports }) {
+function OverviewView({ data, busy, raises, todayList, onGoTenants, onGoPayments, onPay, onOpenTenant, onGoReports, onGoView, onAddLedger }) {
   const metrics = data.metrics;
   const statuses = data.statuses || [];
   const rate = Math.min(Math.max(metrics.collectionRate || 0, 0), 100);
@@ -749,7 +749,6 @@ function OverviewView({ data, busy, raises, todayList, onGoTenants, onGoPayments
   const sumOf = (list, key) => list.reduce((total, item) => total + (item[key] || 0), 0);
   const groups = [
     { key: "paid", label: "Ödendi", tone: "ok", icon: CheckCircle, list: statuses.filter((item) => item.paid), amountKey: "totalPaid" },
-    { key: "partial", label: "Eksik", tone: "warn", icon: WarningCircle, list: statuses.filter((item) => item.partial && !item.paid), amountKey: "remaining" },
     { key: "overdue", label: "Geciken", tone: "bad", icon: WarningCircle, list: statuses.filter((item) => item.status === "overdue"), amountKey: "remaining" },
     // Yaklaşan: tahsilat gününe 3 gün ya da daha az kalan (bugün dahil), ödenmemiş kiralar.
     { key: "upcoming", label: "Yaklaşan", tone: "calm", icon: Clock, list: statuses.filter(isSoon), amountKey: "remaining" },
@@ -801,7 +800,7 @@ function OverviewView({ data, busy, raises, todayList, onGoTenants, onGoPayments
   });
   const pendingRows = [...olderLate, ...currentRows];
   const dueShown = pendingRows.slice(0, 8);
-  const STATUS_NOTE = { paid: "tahsil edildi", partial: "kalan", overdue: "kalan", upcoming: "3 gün içinde" };
+  const STATUS_NOTE = { paid: "alındı", partial: "kalan", overdue: "kalan", upcoming: "3 günde" };
 
   return (
     <div className="view overview-view" data-busy={busy} aria-busy={busy}>
@@ -841,13 +840,12 @@ function OverviewView({ data, busy, raises, todayList, onGoTenants, onGoPayments
             ) : null}
           </dl>
         </div>
-        <div className="ov-strip-status" role="list" aria-label="Kira durumları">
+        <div className="ov-strip-status" role="group" aria-label="Kira durumları ve kısayollar">
           {groups.map((group) => {
             const Glyph = group.icon;
             return (
               <button
                 type="button"
-                role="listitem"
                 className={"ov-mini-status tone-card-" + group.tone}
                 key={group.key}
                 onClick={() => onGoPayments(group.key)}
@@ -862,6 +860,17 @@ function OverviewView({ data, busy, raises, todayList, onGoTenants, onGoPayments
               </button>
             );
           })}
+          <nav className="ov-shortcuts" aria-label="Kısayollar">
+            <button type="button" className="ov-shortcut is-accent" onClick={onAddLedger}>
+              <Plus weight="bold" />Gider gir
+            </button>
+            <button type="button" className="ov-shortcut" onClick={() => onGoView("bus")}>
+              <Bus weight="fill" />Otobüs
+            </button>
+            <button type="button" className="ov-shortcut" onClick={() => onGoView("dues")}>
+              <Buildings weight="fill" />Aidat
+            </button>
+          </nav>
         </div>
       </section>
 
@@ -1993,6 +2002,21 @@ export default function Page() {
     setPeriod({ month: date.getMonth() + 1, year: date.getFullYear() });
   }
 
+  /* Özet › "Gider gir": Gider notlarına gider ve hızlı giriş satırının
+     "Ne için" kutusuna odaklanır (sayfa yüklenene kadar kısa bekler). */
+  function openLedgerEntry() {
+    goTo("ledger");
+    let tries = 0;
+    const focus = () => {
+      const input = document.getElementById("ledger-title");
+      if (input) {
+        input.scrollIntoView({ block: "center", behavior: "smooth" });
+        input.focus({ preventScroll: true });
+      } else if (tries++ < 30) window.setTimeout(focus, 100);
+    };
+    window.setTimeout(focus, 50);
+  }
+
   /* Özet kartından ilgili listeye: Geciken → Günlük tahsilat (Gecikenler
      en üstte); Ödendi / Eksik / Yaklaşan → Dönem defteri o filtreyle. */
   function openPaymentsFor(target) {
@@ -2209,73 +2233,6 @@ export default function Page() {
       setFlash({ tone: "bad", message: error.message });
     } finally {
       setGridPending("");
-    }
-  }
-
-  /* Yıl tablosu: bugün vadesi gelen (ödenmemiş) bütün kiraları tek seferde
-     ödendi işaretler; "Geri al" hepsini birlikte siler. */
-  const [markingDue, setMarkingDue] = useState(false);
-  const dueTodayCells = useMemo(() => {
-    const list = [];
-    for (const row of grid?.rows || []) {
-      for (const cell of row.months) {
-        if (cell.daysUntilDue === 0 && cell.status !== "paid" && cell.status !== "outside") {
-          list.push({ row, cell });
-        }
-      }
-    }
-    return list;
-  }, [grid]);
-
-  async function markDueToday() {
-    if (!dueTodayCells.length) return;
-    setMarkingDue(true);
-    const created = [];
-    const markedTenants = new Set();
-    try {
-      for (const { row, cell } of dueTodayCells) {
-        const result = await apiRequest(
-          "/api/payments",
-          {
-            method: "POST",
-            body: JSON.stringify({ tenantId: row.tenantId, month: cell.month, year: cell.year || grid.year, fill: true }),
-          },
-          token
-        );
-        if (result.payment?.id && !result.skipped) {
-          created.push(result.payment.id);
-          markedTenants.add(row.tenantId);
-        }
-      }
-      setFlash({
-        tone: "ok",
-        message: created.length + " kira ödendi işaretlendi.",
-        action: created.length
-          ? {
-              label: "Geri al",
-              run: async () => {
-                try {
-                  for (const id of created) {
-                    await apiRequest("/api/payments?id=" + id, { method: "DELETE" }, token);
-                  }
-                  setGridStamp((value) => value + 1);
-                  setRaiseStamp((value) => value + 1);
-                  await reload();
-                } catch (error) {
-                  setFlash({ tone: "bad", message: error.message });
-                }
-              },
-            }
-          : null,
-      });
-    } catch (error) {
-      setFlash({ tone: "bad", message: (created.length ? created.length + " kira işaretlendi, sonra hata: " : "") + error.message });
-    } finally {
-      setMarkingDue(false);
-      setGridStamp((value) => value + 1);
-      // Zam sorusu yalnız gerçekten işaretlenen kiracılar için açılabilir.
-      markedTenants.forEach((tenantId) => watchRaise(tenantId));
-      await reload();
     }
   }
 
@@ -2778,6 +2735,8 @@ export default function Page() {
               onGoTenants={() => goTo("tenants")}
               onGoPayments={openPaymentsFor}
               onGoReports={() => goTo("reports")}
+              onGoView={goTo}
+              onAddLedger={openLedgerEntry}
               onPay={(tenantId) => setModal({ type: "payment", tenantId })}
               onOpenTenant={openTenantById}
             />
@@ -2863,9 +2822,6 @@ export default function Page() {
                   exportYear={gridYear}
                   onExportYearChange={setGridYear}
                   onToggle={toggleGridCell}
-                  onMarkDueToday={markDueToday}
-                  dueTodayCount={dueTodayCells.length}
-                  markingDue={markingDue}
                   onArchive={(row) => {
                     setPaymentQuery(row.name);
                     setPaymentTab("archive");
