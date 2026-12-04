@@ -717,7 +717,7 @@ function greeting(date = new Date()) {
    net kira geliri, gider notları sonrası) ve dört durum kutusu; zam
    önerileri tek satır (tam liste Kiracılar'da); bekleyen kiralar en üstte,
    gecikenler başta; yanda gündem ve son ödemeler. */
-function OverviewView({ data, busy, raises, onGoTenants, onGoPayments, onPay, onOpenTenant, onGoReports }) {
+function OverviewView({ data, busy, raises, todayList, onGoTenants, onGoPayments, onPay, onOpenTenant, onGoReports }) {
   const metrics = data.metrics;
   const statuses = data.statuses || [];
   const rate = Math.min(Math.max(metrics.collectionRate || 0, 0), 100);
@@ -732,6 +732,13 @@ function OverviewView({ data, busy, raises, onGoTenants, onGoPayments, onPay, on
     { key: "upcoming", label: "Yaklaşan", tone: "calm", icon: Clock, list: statuses.filter((item) => item.status === "upcoming" || item.status === "pending"), amountKey: "remaining" },
   ];
 
+  /* Geciken: yalnız bu ayın değil, önceki aylardan kalan bütün gecikmeler
+     (Günlük tahsilat › Gecikenler ve kenar çubuğu rozetiyle aynı kaynak). */
+  const lateItems = todayList?.overdue || null;
+  const lateTenants = lateItems ? new Set(lateItems.map((item) => item.tenantId)).size : null;
+  const cardCount = (group) => (group.key === "overdue" && lateItems ? lateItems.length : group.list.length);
+  const cardAmount = (group) =>
+    group.key === "overdue" && lateItems ? sumOf(lateItems, "remaining") : sumOf(group.list, group.amountKey);
   const paidFull = sumOf(groups[0].list, "totalPaid");
   const paidPartial = Math.max((metrics.totalReceived || 0) - paidFull, 0);
   const suggestionCount = raises?.suggestions?.length || 0;
@@ -743,7 +750,34 @@ function OverviewView({ data, busy, raises, onGoTenants, onGoPayments, onPay, on
       const lateB = b.status === "overdue" ? 0 : 1;
       return lateA - lateB || new Date(a.dueDate) - new Date(b.dueDate);
     });
-  const dueShown = dueAll.slice(0, 8);
+  // Önceki aylardan kalan gecikmeler de listenin başına (bu ayınkiler zaten var).
+  const period = data.period || {};
+  const olderLate = (lateItems || [])
+    .filter((item) => !(item.month === period.month && item.year === period.year))
+    .map((item) => ({
+      key: item.tenantId + ":" + item.year + ":" + item.month,
+      tenantId: item.tenantId,
+      name: item.name,
+      dueDate: item.dueDate,
+      remaining: item.remaining,
+      detail: MONTH_LONG[item.month - 1] + " " + item.year + " · " + item.daysOverdue + " gün gecikti",
+      late: true,
+    }));
+  const currentRows = dueAll.map((item) => {
+    const view = statusView(item);
+    return {
+      key: item.tenant.id,
+      tenantId: item.tenant.id,
+      name: item.tenant.name,
+      dueDate: item.dueDate,
+      remaining: item.remaining,
+      detail: statusDetail(item),
+      tone: view.tone,
+      late: item.status === "overdue",
+    };
+  });
+  const pendingRows = [...olderLate, ...currentRows];
+  const dueShown = pendingRows.slice(0, 8);
   const STATUS_NOTE = { paid: "tahsil edildi", partial: "kalan", overdue: "kalan", upcoming: "bekleniyor" };
 
   return (
@@ -791,12 +825,15 @@ function OverviewView({ data, busy, raises, onGoTenants, onGoPayments, onPay, on
                 role="listitem"
                 className={"ov-mini-status tone-card-" + group.tone}
                 key={group.key}
-                onClick={onGoPayments}
-                aria-label={group.label + ": " + group.list.length + " kiracı, " + formatCurrency(sumOf(group.list, group.amountKey)) + " " + STATUS_NOTE[group.key]}
+                onClick={() => onGoPayments(group.key)}
+                aria-label={group.label + ": " + cardCount(group) + ", " + formatCurrency(cardAmount(group)) + " " + STATUS_NOTE[group.key] + ". Listeye git."}
               >
                 <span className={"tone-" + group.tone}><Glyph weight="fill" />{group.label}</span>
-                <strong className="num">{group.list.length}</strong>
-                <small className="num">{formatCurrency(sumOf(group.list, group.amountKey))} {STATUS_NOTE[group.key]}</small>
+                <strong className="num">{cardCount(group)}</strong>
+                <small className="num">
+                  {formatCurrency(cardAmount(group))} {STATUS_NOTE[group.key]}
+                  {group.key === "overdue" && lateItems && lateTenants !== lateItems.length ? " · " + lateTenants + " kiracı" : ""}
+                </small>
               </button>
             );
           })}
@@ -819,9 +856,9 @@ function OverviewView({ data, busy, raises, onGoTenants, onGoPayments, onPay, on
           <div className="panel-head">
             <div>
               <p className="eyebrow">Her gün buradan</p>
-              <h2>Bekleyen kiralar {dueAll.length ? <small className="num">({dueAll.length})</small> : null}</h2>
+              <h2>Bekleyen kiralar {pendingRows.length ? <small className="num">({pendingRows.length})</small> : null}</h2>
             </div>
-            <button className="btn btn-quiet btn-sm" type="button" onClick={onGoPayments}>
+            <button className="btn btn-quiet btn-sm" type="button" onClick={() => onGoPayments("today")}>
               Ödemeler
               <CaretRight weight="bold" />
             </button>
@@ -829,19 +866,19 @@ function OverviewView({ data, busy, raises, onGoTenants, onGoPayments, onPay, on
           <div className="due-list">
             {dueShown.length ? (
               dueShown.map((item) => {
-                const view = statusView(item);
+                const tone = item.late ? "bad" : item.tone;
                 return (
-                  <div className={"due-item" + (item.status === "overdue" ? " is-late" : "")} key={item.tenant.id}>
-                    <span className={"day-chip tone-chip-" + view.tone}>
+                  <div className={"due-item" + (item.late ? " is-late" : "")} key={item.key}>
+                    <span className={"day-chip tone-chip-" + tone}>
                       <strong className="num">{item.dueDate ? new Date(item.dueDate).getDate() : "—"}</strong>
                       <small>{monthName(item.dueDate)}</small>
                     </span>
-                    <button type="button" className="due-body due-open" onClick={() => onOpenTenant(item.tenant.id)}>
-                      <strong>{item.tenant.name}</strong>
-                      <span className={"tone-" + view.tone}>{statusDetail(item)}</span>
+                    <button type="button" className="due-body due-open" onClick={() => onOpenTenant(item.tenantId)}>
+                      <strong>{item.name}</strong>
+                      <span className={"tone-" + tone}>{item.detail}</span>
                     </button>
                     <span className="due-amount num">{formatCurrency(item.remaining)}</span>
-                    <button className="btn btn-glass btn-sm due-action" type="button" onClick={() => onPay(item.tenant.id)}>
+                    <button className="btn btn-glass btn-sm due-action" type="button" onClick={() => onPay(item.tenantId)}>
                       Öde
                     </button>
                   </div>
@@ -850,9 +887,9 @@ function OverviewView({ data, busy, raises, onGoTenants, onGoPayments, onPay, on
             ) : (
               <Empty icon={CheckCircle} title="Bekleyen kira yok" hint="Bu dönemin bütün kiraları tahsil edildi." />
             )}
-            {dueAll.length > dueShown.length ? (
-              <button type="button" className="btn btn-quiet btn-sm due-more" onClick={onGoPayments}>
-                +{dueAll.length - dueShown.length} kiracı daha · Ödemeler'de gör
+            {pendingRows.length > dueShown.length ? (
+              <button type="button" className="btn btn-quiet btn-sm due-more" onClick={() => onGoPayments("today")}>
+                +{pendingRows.length - dueShown.length} kayıt daha · Günlük tahsilat'ta gör
               </button>
             ) : null}
           </div>
@@ -932,7 +969,13 @@ function PaymentsView({ data, busy, filter, onFilter, onPay, onDefer, onExport, 
   const metrics = data.metrics;
   const needle = normalizeSearch(query);
   const filtered = statuses
-    .filter((item) => (filter === "all" ? true : item.paid ? filter === "paid" : item.status === filter))
+    .filter((item) => {
+      if (filter === "all") return true;
+      if (item.paid) return filter === "paid";
+      if (filter === "partial") return item.partial;
+      if (filter === "upcoming") return item.status === "upcoming" || item.status === "pending";
+      return item.status === filter;
+    })
     .filter((item) => matchesSearch(needle, item.tenant.name, item.tenant.address));
 
   return (
@@ -945,7 +988,7 @@ function PaymentsView({ data, busy, filter, onFilter, onPay, onDefer, onExport, 
         </p>
         <div className="view-actions">
           <div className="filters glass glass--chip" role="group" aria-label="Durum filtresi">
-            {[["all", "Tümü"], ["overdue", "Geciken"], ["upcoming", "Yaklaşan"], ["paid", "Ödendi"]].map(
+            {[["all", "Tümü"], ["overdue", "Geciken"], ["partial", "Eksik"], ["upcoming", "Yaklaşan"], ["paid", "Ödendi"]].map(
               ([key, label]) => (
                 <button
                   key={key}
@@ -1668,7 +1711,7 @@ export default function Page() {
   // Bugün tahsil edilecekler: Ödemeler açıkken (sekme sayacı Yıl tablosunda da
   // görünsün diye); her ödeme işleminde tazelenir.
   useEffect(() => {
-    if (view !== "payments" || !token) return undefined;
+    if (!token) return undefined;
     let cancelled = false;
     setTodayLoading(true);
     apiRequest("/api/payments?scope=today", {}, token)
@@ -1686,7 +1729,7 @@ export default function Page() {
     return () => {
       cancelled = true;
     };
-  }, [view, paymentTab, gridStamp, token, signOut]);
+  }, [view, paymentTab, gridStamp, data, token, signOut]);
 
   /* Zam sorusu yalnız bir kutuya dokunup kira yılının 12. ayını
      doldurduğunda açılır (geri alıp tekrar işaretlesen de). Açılışta
@@ -1922,6 +1965,23 @@ export default function Page() {
   function shiftPeriod(delta) {
     const date = new Date(period.year, period.month - 1 + delta, 1);
     setPeriod({ month: date.getMonth() + 1, year: date.getFullYear() });
+  }
+
+  /* Özet kartından ilgili listeye: Geciken → Günlük tahsilat (Gecikenler
+     en üstte); Ödendi / Eksik / Yaklaşan → Dönem defteri o filtreyle. */
+  function openPaymentsFor(target) {
+    goTo("payments");
+    if (target === "overdue" || target === "today") {
+      setPaymentTab("today");
+      return;
+    }
+    const map = { paid: "paid", partial: "partial", upcoming: "upcoming" };
+    if (map[target]) {
+      setFilter(map[target]);
+      setPaymentTab("period");
+      return;
+    }
+    setPaymentTab("grid");
   }
 
   function goTo(next) {
@@ -2496,7 +2556,10 @@ export default function Page() {
   // Takvimin kendi ay gezgini var; üstte ikincisi gösterilmez.
   const showPeriod = view === "overview" ||
     (view === "payments" && paymentTab === "period");
-  const attention = metrics.overdueCount + metrics.partialCount;
+  // Rozet: Günlük tahsilat'la aynı kaynak (bugün + bütün gecikmeler).
+  const attention = todayList
+    ? todayList.totals.todayCount + todayList.totals.overdueCount
+    : metrics.overdueCount + metrics.partialCount;
   const raiseCount = raises?.suggestions?.length || 0;
   const sessionEnds = session.expiresAt ? formatShortDate(session.expiresAt, true) : "";
   const moreActive = MORE_VIEWS.some((item) => item.id === view);
@@ -2680,8 +2743,9 @@ export default function Page() {
               data={data}
               busy={loading}
               raises={raises}
+              todayList={todayList}
               onGoTenants={() => goTo("tenants")}
-              onGoPayments={() => goTo("payments")}
+              onGoPayments={openPaymentsFor}
               onGoReports={() => goTo("reports")}
               onPay={(tenantId) => setModal({ type: "payment", tenantId })}
               onOpenTenant={openTenantById}

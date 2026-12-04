@@ -4995,3 +4995,11 @@ body, .rail, .topbar, .tile, .panel, .row, .btn, .rail-link, .tab {
 }
 @media (pointer: coarse) { .pg-sq { height: 44px; } }
 @media (prefers-reduced-motion: reduce) { .pg-sq { transition: none; } }
+
+/* Sekme çubuğu dar ekranda taşmasın: kaydırılabilir, sayaç rozetiyle de sığar. */
+.mode-switch { min-width: 0; max-width: 100%; }
+.mode-switch .filters { min-width: 0; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.mode-switch .filters::-webkit-scrollbar { display: none; }
+@media (max-width: 720px) {
+  .mode-switch .filter { flex: 1 0 auto; white-space: nowrap; }
+}
