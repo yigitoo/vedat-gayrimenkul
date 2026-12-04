@@ -16,13 +16,18 @@ const MONTH_LONG = [
    düzeltir. Seçilen ayların eski kayıtları silinir, her aya yazılan tutarda
    tek kayıt düşer. Varsayılan seçim: kaydı olan ya da sözleşme içindeki
    aylar, bu ay hariç (bu ayı kendin işaretlersin). */
+/* Kutular kira yılına göre dizilir (ör. Ara 26 … Kas 27); her kutu kendi
+   yılını taşır. Seçim "yıl-ay" anahtarlarıyla tutulur, istek { periods }. */
+const keyOf = (cell) => (cell.year || 0) + "-" + cell.month;
+
 export default function BulkFixSheet({ row, year, currentMonth, token, onClose, onDone }) {
   const isThisYear = year === new Date().getFullYear();
+  const isNow = (cell) => cell.isCurrent || (!cell.year && isThisYear && cell.month === currentMonth);
   const [amountInput, setAmountInput] = useState(String(row.rentAmount || ""));
   const [months, setMonths] = useState(() =>
     row.months
-      .filter((cell) => (cell.paid > 0 || cell.inside) && !(isThisYear && cell.month === currentMonth))
-      .map((cell) => cell.month)
+      .filter((cell) => (cell.paid > 0 || cell.inside) && !isNow(cell))
+      .map(keyOf)
   );
   const [correctRent, setCorrectRent] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -33,14 +38,16 @@ export default function BulkFixSheet({ row, year, currentMonth, token, onClose, 
   const rentChanges = Number.isFinite(amount) && amount !== row.rentAmount;
   // Kira aynı görünse de eski aylar farklı tutar bekliyorsa (sarı) düzeltme gerekir.
   const staleMonths = Number.isFinite(amount)
-    ? row.months.filter((cell) => months.includes(cell.month) && cell.expected !== amount)
+    ? row.months.filter((cell) => months.includes(keyOf(cell)) && cell.expected !== amount)
     : [];
   const needsFix = rentChanges || staleMonths.length > 0;
-  const left = MONTH_LONG.filter((unused, index) => !months.includes(index + 1));
+  const left = row.months
+    .filter((cell) => !months.includes(keyOf(cell)))
+    .map((cell) => MONTH_LONG[cell.month - 1] + (cell.year ? " " + cell.year : ""));
 
   function toggle(month) {
     setMonths((current) =>
-      current.includes(month) ? current.filter((item) => item !== month) : [...current, month].sort((a, b) => a - b)
+      current.includes(month) ? current.filter((item) => item !== month) : [...current, month]
     );
   }
 
@@ -59,7 +66,13 @@ export default function BulkFixSheet({ row, year, currentMonth, token, onClose, 
           method: "POST",
           body: JSON.stringify({
             tenantId: row.tenantId,
-            bulk: { year, months, amount, correctRent: needsFix && correctRent },
+            bulk: {
+              periods: row.months
+                .filter((cell) => months.includes(keyOf(cell)))
+                .map((cell) => ({ year: cell.year || year, month: cell.month })),
+              amount,
+              correctRent: needsFix && correctRent,
+            },
           }),
         },
         token
@@ -72,7 +85,7 @@ export default function BulkFixSheet({ row, year, currentMonth, token, onClose, 
   }
 
   return (
-    <SheetFrame eyebrow={"Toplu düzelt · " + year} title={row.name} onClose={onClose}>
+    <SheetFrame eyebrow={"Toplu düzelt · " + (row.period ? row.period.label : year)} title={row.name} onClose={onClose}>
       <form className="sheet-form bulk-sheet" onSubmit={submit}>
         <p className="raise-lead">
           Seçtiğin aylar yazdığın tutarla ödendi olur; o aylardaki eski (yanlış) kayıtlar silinir. Seçmediğin aylara dokunulmaz.
@@ -111,17 +124,18 @@ export default function BulkFixSheet({ row, year, currentMonth, token, onClose, 
         <fieldset className="bulk-months">
           <legend>Ödendi yapılacak aylar</legend>
           <div className="bulk-grid">
-            {MONTH_SHORT.map((label, index) => {
-              const month = index + 1;
-              const on = months.includes(month);
+            {row.months.map((cell) => {
+              const key = keyOf(cell);
+              const on = months.includes(key);
+              const label = cell.label || MONTH_SHORT[cell.month - 1];
               return (
                 <button
-                  key={label}
+                  key={key}
                   type="button"
                   className={"bulk-month" + (on ? " is-on" : "")}
                   aria-pressed={on}
-                  aria-label={MONTH_LONG[index] + (on ? " seçili" : " seçili değil")}
-                  onClick={() => toggle(month)}
+                  aria-label={MONTH_LONG[cell.month - 1] + (cell.year ? " " + cell.year : "") + (on ? " seçili" : " seçili değil")}
+                  onClick={() => toggle(key)}
                 >
                   {on ? <CheckCircle weight="fill" /> : null}
                   {label}

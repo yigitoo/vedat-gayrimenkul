@@ -3,8 +3,7 @@
 import { useEffect, useState } from "react";
 import {
   ArrowUpRight,
-  CaretLeft,
-  CaretRight,
+  Archive,
   CheckCircle,
   Clock,
   DownloadSimple,
@@ -42,7 +41,7 @@ const CELL = {
 };
 
 function cellTitle(row, cell) {
-  const period = MONTH_LONG[cell.month - 1];
+  const period = MONTH_LONG[cell.month - 1] + (cell.year ? " " + cell.year : "");
   const state = CELL[cell.status]?.label || "Ödenecek";
   const money = cell.status === "paid" || cell.status === "partial"
     ? formatCurrency(cell.paid) + " tahsil edildi"
@@ -55,8 +54,10 @@ export default function PaymentGrid({
   grid,
   busy,
   pending,
-  onYear,
+  exportYear,
+  onExportYearChange,
   onToggle,
+  onArchive,
   onOpenTenant,
   onPay,
   onDefer,
@@ -69,9 +70,12 @@ export default function PaymentGrid({
   const [exportOpen, setExportOpen] = useState(false);
   const [exportMonth, setExportMonth] = useState(1);
 
+  // Dışa aktarma takvim yılına göredir (muhasebe); kutular ise kira yılına göre.
+  const thisYear = new Date().getFullYear();
+  const year = exportYear || thisYear;
   useEffect(() => {
-    if (grid) setExportMonth(grid.currentMonth || 1);
-  }, [grid?.year, grid?.currentMonth]);
+    setExportMonth(new Date().getMonth() + 1);
+  }, []);
 
   if (!grid) {
     return (
@@ -100,15 +104,6 @@ export default function PaymentGrid({
           {formatCurrency(totals.expected)}
         </p>
         <div className="view-actions pg-toolbar-actions">
-          <div className="period glass glass--chip">
-            <button type="button" onClick={() => onYear(grid.year - 1)} aria-label="Önceki yıl">
-              <CaretLeft weight="bold" />
-            </button>
-            <strong>{grid.year}</strong>
-            <button type="button" onClick={() => onYear(grid.year + 1)} aria-label="Sonraki yıl">
-              <CaretRight weight="bold" />
-            </button>
-          </div>
           <button
             className={"btn btn-glass btn-sm pg-export-toggle" + (exportOpen ? " is-open" : "")}
             type="button"
@@ -119,13 +114,26 @@ export default function PaymentGrid({
             Dışa aktar
           </button>
           <div className={"pg-exports" + (exportOpen ? " is-open" : "")}>
+          <label className="pg-month-picker">
+            <span className="sr-only">Dışa aktarılacak yıl</span>
+            <select
+              value={year}
+              onChange={(event) => onExportYearChange(Number(event.target.value))}
+              disabled={Boolean(exportBusy)}
+              aria-label="Dışa aktarılacak yıl"
+            >
+              {Array.from({ length: 6 }, (unused, i) => thisYear - i).map((y) => (
+                <option key={y} value={y}>{y}</option>
+              ))}
+            </select>
+          </label>
           <div className="pg-year-export" aria-label="Yıllık dışa aktarma">
             <button
               className={"btn btn-glass btn-sm" + (exportBusy === "year-excel" ? " is-busy" : "")}
               type="button"
-              onClick={() => onExportYear(grid.year, "xlsx")}
+              onClick={() => onExportYear(year, "xlsx")}
               disabled={Boolean(exportBusy)}
-              aria-label={grid.year + " Excel dışa aktar"}
+              aria-label={year + " Excel dışa aktar"}
             >
               <DownloadSimple weight="bold" />
               Yıl Excel
@@ -133,9 +141,9 @@ export default function PaymentGrid({
             <button
               className={"btn btn-glass btn-sm" + (exportBusy === "year-pdf" ? " is-busy" : "")}
               type="button"
-              onClick={() => onExportYear(grid.year, "pdf")}
+              onClick={() => onExportYear(year, "pdf")}
               disabled={Boolean(exportBusy)}
-              aria-label={grid.year + " PDF dışa aktar"}
+              aria-label={year + " PDF dışa aktar"}
             >
               <FilePdf weight="bold" />
               Yıl PDF
@@ -159,9 +167,9 @@ export default function PaymentGrid({
               <button
                 className={"btn btn-glass btn-sm" + (exportBusy === "month-excel" ? " is-busy" : "")}
                 type="button"
-                onClick={() => onExportMonth(exportMonth, grid.year, "xlsx")}
+                onClick={() => onExportMonth(exportMonth, year, "xlsx")}
                 disabled={Boolean(exportBusy)}
-                aria-label={MONTH_LONG[exportMonth - 1] + " " + grid.year + " Excel dışa aktar"}
+                aria-label={MONTH_LONG[exportMonth - 1] + " " + year + " Excel dışa aktar"}
               >
                 <DownloadSimple weight="bold" />
                 Ay Excel
@@ -169,9 +177,9 @@ export default function PaymentGrid({
               <button
                 className={"btn btn-glass btn-sm" + (exportBusy === "month-pdf" ? " is-busy" : "")}
                 type="button"
-                onClick={() => onExportMonth(exportMonth, grid.year, "pdf")}
+                onClick={() => onExportMonth(exportMonth, year, "pdf")}
                 disabled={Boolean(exportBusy)}
-                aria-label={MONTH_LONG[exportMonth - 1] + " " + grid.year + " PDF dışa aktar"}
+                aria-label={MONTH_LONG[exportMonth - 1] + " " + year + " PDF dışa aktar"}
               >
                 <FilePdf weight="bold" />
                 Ay PDF
@@ -232,6 +240,21 @@ export default function PaymentGrid({
                 </div>
               </header>
 
+              {row.period ? (
+                <div className="pg-period">
+                  <span>
+                    <strong>Kira yılı</strong> {row.period.label}
+                    <small> · {row.period.number}. dönem</small>
+                  </span>
+                  {row.archiveCount ? (
+                    <button className="btn btn-quiet btn-sm" type="button" onClick={() => onArchive(row)}>
+                      <Archive weight="bold" />
+                      Önceki dönemler ({row.archiveCount})
+                    </button>
+                  ) : null}
+                </div>
+              ) : null}
+
               <div className="pg-track">
                 <div className={"spark " + (row.rate >= 100 ? "tone-ok" : "tone-accent")}>
                   <i style={{ width: Math.min(row.rate, 100) + "%" }} />
@@ -242,21 +265,21 @@ export default function PaymentGrid({
                 </span>
               </div>
 
-              <div className="pg-months" role="group" aria-label={row.name + " · " + grid.year + " ayları"}>
+              <div className="pg-months" role="group" aria-label={row.name + " · " + (row.period ? row.period.label : year) + " ayları"}>
                 {row.months.map((cell) => {
                   const info = CELL[cell.status] || CELL.pending;
                   const Glyph = info.glyph;
-                  const key = row.tenantId + ":" + cell.month;
+                  const key = row.tenantId + ":" + (cell.year || year) + ":" + cell.month;
                   const isPending = pending === key;
                   const checked = cell.status === "paid";
                   return (
                     <button
-                      key={cell.month}
+                      key={(cell.year || year) + "-" + cell.month}
                       type="button"
                       className={
                         "pg-cell state-" + cell.status +
                         (isPending ? " is-pending" : "") +
-                        (grid.currentMonth === cell.month ? " is-now" : "")
+                        (cell.isCurrent || (!cell.year && grid.currentMonth === cell.month) ? " is-now" : "")
                       }
                       onClick={() => onToggle(row, cell)}
                       disabled={isPending}
@@ -282,7 +305,7 @@ export default function PaymentGrid({
                   Ertelenen dönem var:{" "}
                   {row.months
                     .filter((cell) => cell.isDeferred)
-                    .map((cell) => MONTH_LONG[cell.month - 1] + " → " + formatDate(cell.dueDate))
+                    .map((cell) => MONTH_LONG[cell.month - 1] + (cell.year ? " " + cell.year : "") + " → " + formatDate(cell.dueDate))
                     .join(", ")}
                 </p>
               ) : null}
@@ -303,9 +326,9 @@ export default function PaymentGrid({
         </div>
       )}
 
-      <article className="glass strip-panel" aria-label={grid.year + " toplamı"}>
+      <article className="glass strip-panel" aria-label="Güncel kira dönemleri toplamı">
         <p className="strip-title">
-          {grid.year} toplamı{needle ? " · tüm kiracılar" : ""}
+          Güncel kira dönemleri toplamı{needle ? " · tüm kiracılar" : ""}
         </p>
         <div className="strip">
           <div className="strip-item">

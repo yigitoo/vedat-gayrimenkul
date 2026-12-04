@@ -9,7 +9,7 @@ const { parsePeriod, serializePayment } = require('../utils/api');
 const { now } = require('../utils/format');
 const { requireMoney } = require('../utils/money');
 const { notifyPaymentDeleted, notifyPaymentRecorded } = require('../services/notificationService');
-const { bulkSetPeriods, clearPeriod, loadTodayList, loadYearGrid, markPeriodPaid, setPeriodAmount } = require('../services/payments');
+const { bulkSetPeriods, clearPeriod, loadRentArchive, loadRentGrid, loadTodayList, loadYearGrid, markPeriodPaid, setPeriodAmount } = require('../services/payments');
 
 function parsePaymentInput(body = {}) {
   const amount = requireMoney(body.amount, 'payment');
@@ -50,6 +50,14 @@ module.exports = async (req, res) => {
       // Yıl çizelgesi: kiracı × 12 ay kutucukları tek istekte gelir.
       if (String(req.query.scope || '') === 'year') {
         return res.status(200).json(await loadYearGrid(parseYear(req.query.year)));
+      }
+      // Kira dönemi çizelgesi: her kiracının güncel kira yılı.
+      if (String(req.query.scope || '') === 'rent') {
+        return res.status(200).json(await loadRentGrid());
+      }
+      // Kira arşivi: kapanmış dönemler, toplam ve aylık ortalama.
+      if (String(req.query.scope || '') === 'archive') {
+        return res.status(200).json(await loadRentArchive());
       }
       // Bugün tahsil edilecekler ve gecikenler.
       if (String(req.query.scope || '') === 'today') {
@@ -114,6 +122,7 @@ module.exports = async (req, res) => {
         tenantId,
         year: bulk.year,
         months: bulk.months,
+        periods: bulk.periods,
         amount: requireMoney(bulk.amount, 'rent'),
         correctRent: Boolean(bulk.correctRent),
         source: 'web',

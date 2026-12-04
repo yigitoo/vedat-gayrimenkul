@@ -306,20 +306,52 @@ function buildAnnual({ year, tenants, payments, expenses, reference = now().toDa
 }
 
 
-/* Yıl çizelgesi: satır kiracı, sütun 12 ay. Panel ve bot aynı kutucukları
-   işaretler, bu yüzden hücrenin beklenen tutarı ve durumu tek yerden çıkar.
-   Sözleşme başlangıcından önceki aylar "outside" işaretlenir ama beklenen
-   tutar yine hesaplanır: geçmişe dönük giriş yapılabilsin. */
-function buildYearGrid({ year, tenants, payments, reference = now().toDate() }) {
-  const today = new Date(reference);
-  today.setHours(0, 0, 0, 0);
+/* Tek kutucuk: beklenen tutar, ödenen ve durum. Yıl çizelgesi de kira
+   dönemi çizelgesi de aynı kuralı kullanır. */
+function buildCell({ tenant, month, year, entry, today, inside }) {
   const currentYear = today.getFullYear();
   const currentMonth = today.getMonth() + 1;
+  const expected = rentAtMonth(tenant, month, year);
+  const dueInfo = getTenantDueInfo(tenant, month, year);
+  const dueDate = new Date(dueInfo.dueDate);
+  const dueDay = new Date(dueDate);
+  dueDay.setHours(0, 0, 0, 0);
+  const daysUntilDue = Math.round((dueDay - today) / 86400000);
+  const ahead = year > currentYear || (year === currentYear && month > currentMonth);
 
+  let status;
+  if (expected > 0 && entry.total >= expected) status = 'paid';
+  else if (entry.total > 0) status = 'partial';
+  else if (!inside) status = 'outside';
+  else if (daysUntilDue < 0) status = 'overdue';
+  else if (ahead) status = 'future';
+  else if (daysUntilDue <= 7) status = 'upcoming';
+  else status = 'pending';
+
+  return {
+    month,
+    year,
+    label: MONTH_SHORT[month - 1],
+    inside,
+    expected,
+    paid: entry.total,
+    count: entry.count,
+    remaining: Math.max(expected - entry.total, 0),
+    lastDate: entry.lastDate ? entry.lastDate.toISOString() : null,
+    dueDate: dueDate.toISOString(),
+    isDeferred: dueInfo.isDeferred,
+    defermentNote: dueInfo.note || '',
+    daysUntilDue,
+    daysOverdue: -daysUntilDue,
+    status,
+  };
+}
+
+function paymentCells(payments, filterYear = null) {
   const cells = new Map();
   for (const payment of payments) {
-    if (payment.year !== year) continue;
-    const key = payment.tenant.toString() + ':' + payment.month;
+    if (filterYear !== null && payment.year !== filterYear) continue;
+    const key = payment.tenant.toString() + ':' + payment.year + ':' + payment.month;
     const entry = cells.get(key) || { total: 0, count: 0, lastDate: null };
     entry.total += payment.amount;
     entry.count += 1;
@@ -327,71 +359,33 @@ function buildYearGrid({ year, tenants, payments, reference = now().toDate() }) 
     if (date && (!entry.lastDate || date > entry.lastDate)) entry.lastDate = date;
     cells.set(key, entry);
   }
+  return cells;
+}
 
-  const rows = tenants.map((tenant) => {
-    const id = tenant._id.toString();
+function rowSummary(tenant, months) {
+  const id = tenant._id.toString();
+  const expected = months.reduce((sum, cell) => sum + (cell.inside ? cell.expected : 0), 0);
+  const received = months.reduce((sum, cell) => sum + cell.paid, 0);
+  return {
+    tenantId: id,
+    name: tenant.name,
+    address: tenant.address,
+    rentAmount: tenant.rentAmount,
+    paymentDay: tenant.paymentDay || 1,
+    startLabel: tenantStart(tenant)
+      ? formatMonthYear(new Date(tenantStart(tenant)).getMonth() + 1, new Date(tenantStart(tenant)).getFullYear())
+      : 'Bilinmiyor',
+    months,
+    paidMonths: months.filter((cell) => cell.status === 'paid').length,
+    openMonths: months.filter((cell) => cell.status === 'overdue' || cell.status === 'partial').length,
+    expected,
+    received,
+    outstanding: Math.max(expected - received, 0),
+    rate: expected ? Math.min(Math.round((received / expected) * 100), 100) : 0,
+  };
+}
 
-    const months = Array.from({ length: 12 }, (unused, index) => {
-      const month = index + 1;
-      const inside = startedBy(tenant, month, year);
-      const expected = rentAtMonth(tenant, month, year);
-      const entry = cells.get(id + ':' + month) || { total: 0, count: 0, lastDate: null };
-      const dueInfo = getTenantDueInfo(tenant, month, year);
-      const dueDate = new Date(dueInfo.dueDate);
-      const dueDay = new Date(dueDate);
-      dueDay.setHours(0, 0, 0, 0);
-      const daysUntilDue = Math.round((dueDay - today) / 86400000);
-      const ahead = year > currentYear || (year === currentYear && month > currentMonth);
-
-      let status;
-      if (expected > 0 && entry.total >= expected) status = 'paid';
-      else if (entry.total > 0) status = 'partial';
-      else if (!inside) status = 'outside';
-      else if (daysUntilDue < 0) status = 'overdue';
-      else if (ahead) status = 'future';
-      else if (daysUntilDue <= 7) status = 'upcoming';
-      else status = 'pending';
-
-      return {
-        month,
-        label: MONTH_SHORT[index],
-        inside,
-        expected,
-        paid: entry.total,
-        count: entry.count,
-        remaining: Math.max(expected - entry.total, 0),
-        lastDate: entry.lastDate ? entry.lastDate.toISOString() : null,
-        dueDate: dueDate.toISOString(),
-        isDeferred: dueInfo.isDeferred,
-        defermentNote: dueInfo.note || '',
-        daysUntilDue,
-        daysOverdue: -daysUntilDue,
-        status,
-      };
-    });
-
-    const expected = months.reduce((sum, cell) => sum + (cell.inside ? cell.expected : 0), 0);
-    const received = months.reduce((sum, cell) => sum + cell.paid, 0);
-
-    return {
-      tenantId: id,
-      name: tenant.name,
-      address: tenant.address,
-      rentAmount: tenant.rentAmount,
-      paymentDay: tenant.paymentDay || 1,
-      startLabel: tenantStart(tenant)
-        ? formatMonthYear(new Date(tenantStart(tenant)).getMonth() + 1, new Date(tenantStart(tenant)).getFullYear())
-        : 'Bilinmiyor',
-      months,
-      paidMonths: months.filter((cell) => cell.status === 'paid').length,
-      openMonths: months.filter((cell) => cell.status === 'overdue' || cell.status === 'partial').length,
-      expected,
-      received,
-      outstanding: Math.max(expected - received, 0),
-      rate: expected ? Math.min(Math.round((received / expected) * 100), 100) : 0,
-    };
-  });
-
+function gridTotals(rows) {
   const totals = rows.reduce(
     (acc, row) => ({
       expected: acc.expected + row.expected,
@@ -401,19 +395,72 @@ function buildYearGrid({ year, tenants, payments, reference = now().toDate() }) 
     }),
     { expected: 0, received: 0, paidMonths: 0, openMonths: 0 }
   );
+  return {
+    ...totals,
+    tenantCount: rows.length,
+    outstanding: Math.max(totals.expected - totals.received, 0),
+    rate: totals.expected ? Math.min(Math.round((totals.received / totals.expected) * 100), 100) : 0,
+  };
+}
+
+/* Yıl çizelgesi: satır kiracı, sütun 12 ay. Panel ve bot aynı kutucukları
+   işaretler, bu yüzden hücrenin beklenen tutarı ve durumu tek yerden çıkar.
+   Sözleşme başlangıcından önceki aylar "outside" işaretlenir ama beklenen
+   tutar yine hesaplanır: geçmişe dönük giriş yapılabilsin. */
+function buildYearGrid({ year, tenants, payments, reference = now().toDate() }) {
+  const today = new Date(reference);
+  today.setHours(0, 0, 0, 0);
+  const cells = paymentCells(payments, year);
+
+  const rows = tenants.map((tenant) => {
+    const id = tenant._id.toString();
+    const months = Array.from({ length: 12 }, (unused, index) => {
+      const month = index + 1;
+      const entry = cells.get(id + ':' + year + ':' + month) || { total: 0, count: 0, lastDate: null };
+      return buildCell({ tenant, month, year, entry, today, inside: startedBy(tenant, month, year) });
+    });
+    return rowSummary(tenant, months);
+  });
 
   return {
     year,
     monthLabels: MONTH_SHORT,
-    currentMonth: year === currentYear ? currentMonth : null,
+    currentMonth: year === today.getFullYear() ? today.getMonth() + 1 : null,
     rows,
-    totals: {
-      ...totals,
-      tenantCount: rows.length,
-      outstanding: Math.max(totals.expected - totals.received, 0),
-      rate: totals.expected ? Math.min(Math.round((totals.received / totals.expected) * 100), 100) : 0,
-    },
+    totals: gridTotals(rows),
   };
+}
+
+/* Kira dönemi çizelgesi: her kiracının kartı kendi kira yılını (12 ardışık ay)
+   gösterir. Zam girilince kart yeni fiyatla yeni döneme geçer; önceki
+   dönemler arşivde (archiveCount). Kutucuk etiketi "Ara 26" gibi. */
+function buildRentGrid({ tenants, payments, reference = now().toDate() }) {
+  const { rentPeriods, longLabel } = require('./rentPeriods');
+  const today = new Date(reference);
+  today.setHours(0, 0, 0, 0);
+  const cells = paymentCells(payments);
+
+  const rows = tenants.map((tenant) => {
+    const id = tenant._id.toString();
+    const periods = rentPeriods(tenant, payments, reference);
+    const months = periods.current.months.map((m) => {
+      const entry = cells.get(id + ':' + m.year + ':' + m.month) || { total: 0, count: 0, lastDate: null };
+      const cell = buildCell({ tenant, month: m.month, year: m.year, entry, today, inside: true });
+      return { ...cell, label: m.label, isCurrent: m.index === periods.todayIndex };
+    });
+    return {
+      ...rowSummary(tenant, months),
+      period: {
+        label: periods.current.label,
+        from: longLabel(periods.current.from),
+        to: longLabel(periods.current.to),
+        number: periods.current.k + 1,
+      },
+      archiveCount: periods.past.length,
+    };
+  });
+
+  return { mode: 'rent', rows, totals: gridTotals(rows) };
 }
 
 module.exports = {
@@ -423,6 +470,7 @@ module.exports = {
   buildCategoryBreakdown,
   buildSeries,
   buildTenantBreakdown,
+  buildRentGrid,
   buildYearGrid,
   monthKeys,
   monthKeysBetween,

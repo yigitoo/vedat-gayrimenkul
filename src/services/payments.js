@@ -2,7 +2,8 @@ const dayjs = require('dayjs');
 const Tenant = require('../models/tenant');
 const Payment = require('../models/payment');
 const { now } = require('../utils/format');
-const { rentAtMonth, buildYearGrid } = require('../utils/reports');
+const { rentAtMonth, buildYearGrid, buildRentGrid } = require('../utils/reports');
+const { tenantArchive } = require('../utils/rentPeriods');
 const { getTenantDueInfo } = require('../utils/rentSchedule');
 const { notifyPaymentRecorded, notifyPeriodCleared } = require('./notificationService');
 
@@ -162,6 +163,33 @@ async function loadYearGrid(year) {
   return buildYearGrid({ year, tenants, payments });
 }
 
+/* Kira dönemi çizelgesi: aktif kiracıların güncel kira yılı (12 kutu). */
+async function loadRentGrid() {
+  const tenants = await Tenant.find({ isActive: true }).sort({ name: 1 });
+  const payments = tenants.length
+    ? await Payment.find({ tenant: { $in: tenants.map((t) => t._id) } })
+    : [];
+  return buildRentGrid({ tenants, payments });
+}
+
+/* Kira arşivi: aktif kiracıların kapanmış dönemleri ve arşive alınan
+   kiracıların bütün dönemleri; dönem ve kiracı başına toplam, aylık ortalama. */
+async function loadRentArchive() {
+  const tenants = await Tenant.find({ deletedAt: null }).sort({ name: 1 });
+  const payments = tenants.length
+    ? await Payment.find({ tenant: { $in: tenants.map((t) => t._id) } }).select('tenant amount month year').lean()
+    : [];
+  const items = tenants
+    .map((tenant) => tenantArchive(tenant, payments))
+    .filter((item) => item.periods.length);
+  const total = Math.round(items.reduce((sum, item) => sum + item.total, 0) * 100) / 100;
+  return {
+    active: items.filter((item) => item.isActive),
+    archived: items.filter((item) => !item.isActive),
+    totals: { total, periodCount: items.reduce((sum, item) => sum + item.periods.length, 0) },
+  };
+}
+
 /* Günlük tahsilat listesi. Üç tür dönem "bugün" bölümüne girer:
    - son günü bugün olan açık dönem,
    - eksik ödenmiş dönem (son günü gelmemiş olsa da),
@@ -258,14 +286,25 @@ async function loadTodayList({ reference = now() } = {}) {
    (tutar baştan beri buymuş gibi; geçmiş aylar da bu tutara çekilir).
    Yanlış girilmiş tutarları tek adımda temizlemek için; ay ay bildirim
    gönderilmez. */
-async function bulkSetPeriods({ tenantId, year, months, amount, correctRent = false, source = 'web' }) {
+/* Toplu düzelt. Eski biçim: { year, months } (tek yıl). Kira dönemi
+   çizelgesi iki takvim yılına yayılabildiği için { periods: [{year, month}] }
+   de kabul edilir; her yıl ayrı silinip yazılır. */
+async function bulkSetPeriods({ tenantId, year, months, periods, amount, correctRent = false, source = 'web' }) {
   const tenant = await findTenant(tenantId);
-  const y = Number(year);
-  if (!Number.isInteger(y) || y < 2000 || y > 2100) throw new Error('Geçersiz yıl.');
-  const list = [...new Set((Array.isArray(months) ? months : []).map(Number))]
-    .filter((m) => Number.isInteger(m) && m >= 1 && m <= 12)
-    .sort((a, b) => a - b);
-  if (!list.length) throw new Error('En az bir ay seçilmeli.');
+  let pairs;
+  if (Array.isArray(periods) && periods.length) {
+    pairs = periods.map((p) => ({ year: Number(p.year), month: Number(p.month) }));
+  } else {
+    pairs = (Array.isArray(months) ? months : []).map((m) => ({ year: Number(year), month: Number(m) }));
+  }
+  pairs = pairs.filter((p) => Number.isInteger(p.month) && p.month >= 1 && p.month <= 12);
+  if (pairs.some((p) => !Number.isInteger(p.year) || p.year < 2000 || p.year > 2100)) throw new Error('Geçersiz yıl.');
+  const byYear = new Map();
+  for (const p of pairs) {
+    if (!byYear.has(p.year)) byYear.set(p.year, new Set());
+    byYear.get(p.year).add(p.month);
+  }
+  if (!byYear.size) throw new Error('En az bir ay seçilmeli.');
   const tutar = Math.round((Number(amount) || 0) * 100) / 100;
   if (!(tutar > 0)) throw new Error('Tutar sıfırdan büyük olmalı.');
 
@@ -285,21 +324,30 @@ async function bulkSetPeriods({ tenantId, year, months, amount, correctRent = fa
     rentCorrected = true;
   }
 
-  const removed = await Payment.deleteMany({ tenant: tenant._id, year: y, month: { $in: list } });
-  await Payment.insertMany(list.map((month) => ({
-    tenant: tenant._id,
-    amount: tutar,
-    date: periodPaymentDate(tenant, month, y),
-    month,
-    year: y,
-    note: 'Toplu düzeltme',
-    source,
-  })));
+  let replaced = 0;
+  const written = [];
+  for (const [y, set] of byYear) {
+    const list = [...set].sort((a, b) => a - b);
+    const removed = await Payment.deleteMany({ tenant: tenant._id, year: y, month: { $in: list } });
+    replaced += removed.deletedCount || 0;
+    await Payment.insertMany(list.map((month) => ({
+      tenant: tenant._id,
+      amount: tutar,
+      date: periodPaymentDate(tenant, month, y),
+      month,
+      year: y,
+      note: 'Toplu düzeltme',
+      source,
+    })));
+    list.forEach((month) => written.push({ year: y, month }));
+  }
 
-  return { tenantId: tenant._id.toString(), year: y, months: list, amount: tutar, replaced: removed.deletedCount || 0, rentCorrected };
+  return { tenantId: tenant._id.toString(), periods: written, months: written.map((p) => p.month), amount: tutar, replaced, rentCorrected };
 }
 
 module.exports = {
+  loadRentArchive,
+  loadRentGrid,
   bulkSetPeriods,
   clearPeriod,
   loadTodayList,
