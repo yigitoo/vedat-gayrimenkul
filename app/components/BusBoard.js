@@ -1,5 +1,7 @@
 "use client";
 
+import { useState } from "react";
+
 import {
   Bus,
   CaretLeft,
@@ -28,6 +30,8 @@ export default function BusBoard({
   onAddBus,
   onEditBus,
 }) {
+  // Bu ay hiç kaydı olmayan araçlar "+n araç" altında toplanır.
+  const [showIdle, setShowIdle] = useState(false);
   if (!data) {
     return (
       <div className="view" aria-busy="true">
@@ -113,7 +117,9 @@ export default function BusBoard({
           >
             Tüm araçlar
           </button>
-          {data.perBus.map((bus) => (
+          {data.perBus
+            .filter((bus) => showIdle || bus.totals.days > 0 || bus.totals.gross > 0 || secili === bus.id)
+            .map((bus) => (
             <button
               key={bus.id}
               type="button"
@@ -127,6 +133,21 @@ export default function BusBoard({
               <span className="bus-chip-net num">{formatMoneyShort(bus.totals.net)}</span>
             </button>
           ))}
+          {(() => {
+            const idle = data.perBus.filter((bus) => !(bus.totals.days > 0 || bus.totals.gross > 0) && secili !== bus.id).length;
+            if (!idle) return null;
+            return (
+              <button
+                className="bus-chip is-more"
+                type="button"
+                onClick={() => setShowIdle((value) => !value)}
+                aria-expanded={showIdle}
+                title={showIdle ? "Bu ay kaydı olmayan araçları gizle" : "Bu ay kaydı olmayan araçları göster"}
+              >
+                {showIdle ? "Boşları gizle" : "+" + idle + " araç"}
+              </button>
+            );
+          })()}
           <button className="bus-chip is-add" type="button" onClick={onAddBus}>
             <Plus weight="bold" />
             Araç
@@ -166,7 +187,7 @@ export default function BusBoard({
             <p className="eyebrow">Gün defteri</p>
             <h2>{data.label}</h2>
           </div>
-          <span className="bus-legend">Bir güne dokunun: kalemleri girin ya da düzeltin.</span>
+          <span className="bus-legend">Günde yazan tutar <strong>net kalan</strong> (yeşil kâr, kırmızı zarar); hasılat ve giderler için güne dokun.</span>
         </div>
 
         <div className="cal-weekdays" aria-hidden="true">
@@ -209,8 +230,9 @@ export default function BusBoard({
                 <span className="bus-cell-day">{gun.day}</span>
                 {dolu ? (
                   <>
-                    <span className="bus-cell-net num">{formatMoneyShort(gun.totals.net)}</span>
-                    <span className="bus-cell-gross num">{formatMoneyShort(gun.totals.gross)}</span>
+                    <span className={"bus-cell-net num " + (eksi ? "tone-bad" : "tone-ok")}>
+                      {eksi ? "−" : "+"}{formatMoneyShort(Math.abs(gun.totals.net))}
+                    </span>
                   </>
                 ) : (
                   <span className="bus-cell-add"><Plus weight="bold" /></span>

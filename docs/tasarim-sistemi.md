@@ -303,6 +303,12 @@ Tüm pencereler `SheetFrame({ eyebrow, title, wide, size, onClose })` ile açıl
 ### Dokunma hedefleri
 `@media (pointer: coarse)`: `.btn`, `.btn-sm` ≥ 44px, `.icon-btn` 44×44, `.filter` 40px. Takvimdeki `.cal-add` dokunmatikte (`hover: none`) hep görünür. Hover'a bağlı gizli kontrol yapma.
 
+### Satır menüsü ve açılır buton
+`<RowMenu items={[...]} />` satır sonunda ⋯ menüsü verir (silme gibi işler `tone: "bad"`). `buttonLabel` verilirse etiketli açılır buton olur (ör. Takvim "+ Ekle ▾", `align="left"`). Aynı yere dört buton dizmek yerine bunu kullan.
+
+### Hızlı giriş satırı
+Gider notları `.ledger-quick`: tek satırda [Ne için][Tutar][Tarih][Alan ▾][Not][Ekle]; bütün alanlar 44px, Enter kaydeder; 1180px altında iki, 720px altında tek sütuna iner. Yarım sayfalık form yerine bu kalıbı kullan.
+
 ### Diğer
 - Odak: `:focus-visible` 2px `--accent` çerçeve, 2px ofset. `outline: none` yazıp yerine bir şey koymamak yasak.
 - Klavye kısayolu gösterimi: `<kbd>`.

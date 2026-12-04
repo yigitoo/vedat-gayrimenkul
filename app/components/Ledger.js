@@ -14,9 +14,8 @@ import {
 import { BarList } from "./Charts";
 import LedgerInsights from "./LedgerInsights";
 import { askConfirm } from "./Feedback";
-import MoneyField from "./MoneyField";
 import { apiRequest, downloadCsv, formatCurrency, toDateInput } from "../lib/client";
-import { LEDGER_CATEGORIES, categoryInfo, categoryOf, guessCategory } from "../lib/ledgerCategories";
+import { allCategories, categoryInfo, categoryOf, guessCategory, learnFrom, setCustomCategories } from "../lib/ledgerCategories";
 
 const MONTHS = [
   "Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran",
@@ -56,6 +55,14 @@ export default function LedgerView({ token, onFlash }) {
   const [removing, setRemoving] = useState("");
   const [tab, setTab] = useState("list");
   const [catFilter, setCatFilter] = useState("");
+  const [customCats, setCustomCats] = useState([]);
+  const [catBusy, setCatBusy] = useState(false);
+  // Alan listesi ve geçmişten öğrenme, bu çizimde kullanılmadan önce kurulur.
+  useMemo(() => {
+    setCustomCategories(customCats);
+    learnFrom(entries);
+    return null;
+  }, [customCats, entries]);
 
   useEffect(() => setCatFilter(""), [year, month]);
 
@@ -64,6 +71,7 @@ export default function LedgerView({ token, onFlash }) {
     try {
       const payload = await apiRequest("/api/ledger?year=" + year, {}, token);
       setEntries(payload.entries || []);
+      setCustomCats(payload.categories || []);
       setSummary(payload.summary || { total: 0, count: 0, months: [] });
     } catch (error) {
       onFlash("bad", error.message);
@@ -146,7 +154,42 @@ export default function LedgerView({ token, onFlash }) {
       note: entry.note,
       category: entry.category || "",
     });
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    const input = document.getElementById("ledger-title");
+    if (input) { input.scrollIntoView({ behavior: "smooth", block: "center" }); input.focus({ preventScroll: true }); }
+  }
+
+  async function addCategory() {
+    const label = window.prompt("Yeni alan adı (ör. Banka/teminat, Ev, Dosya/aidat)");
+    if (!label || !label.trim()) return;
+    setCatBusy(true);
+    try {
+      const result = await apiRequest("/api/ledger?action=categories", { method: "POST", body: JSON.stringify({ label: label.trim() }) }, token);
+      setCustomCats(result.categories || []);
+      update("category", result.category.key);
+      onFlash("ok", "\u201c" + result.category.label + "\u201d alanı eklendi.");
+    } catch (error) {
+      onFlash("bad", error.message);
+    } finally {
+      setCatBusy(false);
+    }
+  }
+
+  async function removeCategory(item) {
+    const ok = await askConfirm({
+      title: "\u201c" + item.label + "\u201d alanı silinsin mi?",
+      message: "Bu alandaki kayıtlar silinmez; alanları otomatik tahmine (çoğunlukla Diğer) döner.",
+      confirmLabel: "Sil",
+      tone: "danger",
+    });
+    if (!ok) return;
+    try {
+      const result = await apiRequest("/api/ledger?action=categories&key=" + encodeURIComponent(item.key), { method: "DELETE" }, token);
+      setCustomCats(result.categories || []);
+      if (form.category === item.key) update("category", "");
+      await load();
+    } catch (error) {
+      onFlash("bad", error.message);
+    }
   }
 
   async function submit(event) {
@@ -257,91 +300,85 @@ export default function LedgerView({ token, onFlash }) {
         }}
       />
 
-      <div className="duo ledger-duo">
-        <article className="panel glass">
-          <div className="panel-head">
-            <div>
-              <p className="eyebrow">Bağımsız defter</p>
-              <h2>{form.id ? "Gider notunu düzenle" : "Gider notu ekle"}</h2>
-            </div>
-            {form.id ? (
-              <button className="icon-btn" type="button" onClick={() => setForm(emptyForm(year, month))} aria-label="Düzenlemeyi bırak">
+      <form className={"ledger-quick glass" + (form.id ? " is-editing" : "")} onSubmit={submit} aria-label={form.id ? "Gider notunu düzenle" : "Hızlı gider ekle"}>
+        <input
+          id="ledger-title"
+          className="lq-title"
+          value={form.title}
+          onChange={(e) => update("title", e.target.value)}
+          maxLength={120}
+          placeholder="Ne için? (ör. market, benzin, noter)"
+          aria-label="Ne için"
+          autoComplete="off"
+          required
+        />
+        <input
+          id="ledger-amount"
+          className="lq-amount num"
+          value={form.amount}
+          onChange={(e) => update("amount", e.target.value)}
+          inputMode="decimal"
+          placeholder="Tutar"
+          aria-label="Tutar (TL)"
+          required
+        />
+        <input
+          id="ledger-date"
+          className="lq-date"
+          type="date"
+          value={form.date}
+          onChange={(e) => update("date", e.target.value)}
+          aria-label="Tarih"
+          required
+        />
+        <select
+          className="lq-cat"
+          value={form.category}
+          onChange={(e) => (e.target.value === "__new" ? addCategory() : update("category", e.target.value))}
+          aria-label="Alan"
+          disabled={catBusy}
+        >
+          <option value="">Otomatik: {categoryInfo(autoCategory).label}</option>
+          {allCategories().map((item) => (
+            <option key={item.key} value={item.key}>{item.label}</option>
+          ))}
+          <option value="__new">+ Yeni alan…</option>
+        </select>
+        <input
+          id="ledger-note"
+          className="lq-note"
+          value={form.note}
+          onChange={(e) => update("note", e.target.value)}
+          maxLength={240}
+          placeholder="Not (isteğe bağlı)"
+          aria-label="Not"
+        />
+        <button className={"btn btn-primary lq-save" + (saving ? " is-busy" : "")} type="submit">
+          {form.id ? <PencilSimple weight="bold" /> : <Plus weight="bold" />}
+          {form.id ? "Kaydet" : "Ekle"}
+        </button>
+        {form.id ? (
+          <button className="icon-btn" type="button" onClick={() => setForm(emptyForm(year, month))} aria-label="Düzenlemeyi bırak">
+            <X weight="bold" />
+          </button>
+        ) : null}
+      </form>
+
+      {customCats.length ? (
+        <div className="lq-cats" aria-label="Eklediğin alanlar">
+          <span>Senin alanların:</span>
+          {customCats.map((item) => (
+            <span className="lq-cat-chip" key={item.key}>
+              {item.label}
+              <button type="button" onClick={() => removeCategory(item)} aria-label={item.label + " alanını sil"}>
                 <X weight="bold" />
               </button>
-            ) : null}
-          </div>
-          <form className="sheet-form" onSubmit={submit}>
-            <div className="form-grid">
-              <div className="field span-2">
-                <label htmlFor="ledger-title">Ne için</label>
-                <input
-                  id="ledger-title"
-                  value={form.title}
-                  onChange={(e) => update("title", e.target.value)}
-                  maxLength={120}
-                  placeholder="Örn. market, benzin, noter"
-                  autoComplete="off"
-                  required
-                />
-              </div>
-              <div className="field span-2">
-                <span className="field-label" id="ledger-cat-label">
-                  Alan <span>{form.category ? "" : "(otomatik: " + categoryInfo(autoCategory).label + ")"}</span>
-                </span>
-                <div className="ledger-cat-chips" role="radiogroup" aria-labelledby="ledger-cat-label">
-                  {LEDGER_CATEGORIES.map((item) => {
-                    const Icon = item.icon;
-                    const on = (form.category || autoCategory) === item.key;
-                    return (
-                      <button
-                        key={item.key}
-                        type="button"
-                        role="radio"
-                        aria-checked={on}
-                        className={"ledger-cat-chip" + (on ? " is-on" : "") + (on && !form.category ? " is-auto" : "")}
-                        onClick={() => update("category", form.category === item.key ? "" : item.key)}
-                      >
-                        <Icon weight={on ? "fill" : "regular"} />
-                        {item.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-              <MoneyField id="ledger-amount" label="Tutar" value={form.amount} onChange={(value) => update("amount", value)} kind="expense" required />
-              <div className="field">
-                <label htmlFor="ledger-date">Tarih</label>
-                <input id="ledger-date" type="date" value={form.date} onChange={(e) => update("date", e.target.value)} required />
-              </div>
-              <div className="field span-2">
-                <label htmlFor="ledger-note">Not <span>(isteğe bağlı)</span></label>
-                <input id="ledger-note" value={form.note} onChange={(e) => update("note", e.target.value)} maxLength={240} />
-              </div>
-            </div>
-            <div className="sheet-actions">
-              <button className={"btn btn-primary" + (saving ? " is-busy" : "")} type="submit">
-                {form.id ? <PencilSimple weight="bold" /> : <Plus weight="bold" />}
-                {form.id ? "Değişikliği kaydet" : "Gideri kaydet"}
-              </button>
-            </div>
-          </form>
+            </span>
+          ))}
+        </div>
+      ) : null}
 
-          <div className="net-box">
-            <div>
-              <span>{MONTHS[month - 1]} toplamı</span>
-              <strong className="num tone-warn">{formatCurrency(monthTotal)}</strong>
-            </div>
-            <div>
-              <span>Kayıt</span>
-              <strong className="num">{monthEntries.length}</strong>
-            </div>
-            <div className="net-box-total">
-              <span>{year} toplamı</span>
-              <strong className="num tone-warn">{formatCurrency(yearTotal)}</strong>
-            </div>
-          </div>
-        </article>
-
+      <div className="ledger-main">
         <article className="panel glass">
           {tab === "list" ? (
             <>

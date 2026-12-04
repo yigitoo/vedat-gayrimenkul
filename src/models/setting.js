@@ -12,6 +12,8 @@ const settingSchema = new Schema({
   // eklenir ve panel giriş kodunu alır (diğer bildirimleri almaz).
   otpPhone: { type: String, default: '' },
   otpChatIds: { type: [String], default: [] },
+  // Gider notları için kullanıcının eklediği alanlar (ör. Banka/teminat).
+  ledgerCategories: { type: [{ key: String, label: String }], default: [] },
 }, { timestamps: true });
 
 // Sıcak yenilemede model ikinci kez derlenmesin.

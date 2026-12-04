@@ -1,5 +1,7 @@
 "use client";
 
+import RowMenu from "./RowMenu";
+
 import { useEffect, useMemo, useState } from "react";
 import {
   ArrowsClockwise,
@@ -17,6 +19,15 @@ import { dayWithSuffix, formatCurrency, formatDate, periodLabel, statusView } fr
 
 const WEEKDAYS = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
 const TONE_ICON = { ok: CheckCircle, warn: Clock, bad: WarningCircle, calm: Clock };
+
+/* Hücrede uzun ad kısalır: "Maud Gerardin Lussan" → "Maud G.". Tam ad
+   imleçle üzerine gelince (title) görünür. */
+function shortName(name) {
+  const words = String(name || "").trim().split(/\s+/).filter(Boolean);
+  if (words.length <= 1) return words[0] || "";
+  const first = words[0].length > 12 ? words[0].slice(0, 11) + "…" : words[0];
+  return first + " " + words[1].charAt(0).toLocaleUpperCase("tr-TR") + ".";
+}
 
 function dayOf(value) {
   const date = new Date(value);
@@ -217,9 +228,10 @@ export default function CalendarBoard({
                             <span
                               className={"cal-event tone-" + event.tone + (event.kind === "planned" ? " is-planned" : "")}
                               key={event.title + eventIndex}
+                              title={event.title}
                             >
                               <i />
-                              {event.title}
+                              {shortName(event.title)}
                             </span>
                           ))}
                           {dayEvents.length > 3 ? (
@@ -324,23 +336,18 @@ export default function CalendarBoard({
         )}
 
         <div className="cal-actions">
-          <p className="strip-title">Bu güne ekle</p>
-          <button className="btn btn-primary btn-wide" type="button" onClick={() => onAddPayment(selectedDate, null)}>
-            <Plus weight="bold" />
-            Ödeme kaydet
-          </button>
-          <button className="btn btn-glass btn-wide" type="button" onClick={() => onAddExpense(selectedDate)}>
-            <Receipt weight="bold" />
-            Gider ekle
-          </button>
-          <button className="btn btn-glass btn-wide" type="button" onClick={() => onAddRecurrence(selectedDay)}>
-            <ArrowsClockwise weight="bold" />
-            Her ayın {dayWithSuffix(selectedDay)} için düzenli gider
-          </button>
-          <button className="btn btn-quiet btn-wide" type="button" onClick={() => onSetRentDay(selectedDay)}>
-            <CalendarPlus weight="bold" />
-            Tahsilat gününü {selectedDay} yap
-          </button>
+          <RowMenu
+            label="Bu güne ekle"
+            buttonLabel="Ekle"
+            buttonIcon={Plus}
+            align="left"
+            items={[
+              { label: "Ödeme kaydet", icon: Plus, onClick: () => onAddPayment(selectedDate, null) },
+              { label: "Gider ekle", icon: Receipt, onClick: () => onAddExpense(selectedDate) },
+              { label: "Her ayın " + dayWithSuffix(selectedDay) + " için düzenli gider", icon: ArrowsClockwise, onClick: () => onAddRecurrence(selectedDay) },
+              { label: "Tahsilat gününü " + selectedDay + " yap", icon: CalendarPlus, onClick: () => onSetRentDay(selectedDay) },
+            ]}
+          />
         </div>
 
         <div className="cal-legend">
