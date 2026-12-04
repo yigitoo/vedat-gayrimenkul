@@ -47,12 +47,11 @@ module.exports = async (req, res) => {
       .limit(12)
       .lean();
 
-    /* Önden ödeme (2-3 aylık peşin kira). Kutular hangi aya işaretlendiyse
-       kiracı o ay "ödendi" görünür; ama para geldiği ayın tahsilatıdır:
-       - Bu aya ait olup önceki bir ay gelen kısım bu ayın beklenen kirasından
-         düşer (zaten alınmış, beklenmiyor) ve bu ayın tahsilatına girmez.
-       - Bu ay gelip sonraki aylara işaretlenen kısım bu ayın tahsilatına eklenir.
-       Ay sınırları Türkiye saatine göre. */
+    /* Önden ödeme (2-3 aylık peşin kira). Kutu hangi aya işaretlendiyse o
+       ayın tahsilatıdır: Aralık'ta Ocak kutusu işaretlenirse Ocak'a geçince
+       o kira Ocak tahsilatında görünür, çubuk ilerler ("önceden alındı").
+       Paranın geldiği ay (Aralık) ise sonraki aylara işaretlenen kısmı da
+       "önden" diye tahsilatına ekler. Ay sınırları Türkiye saatine göre. */
     const monthStart = new Date(Date.UTC(year, month - 1, 1) - 3 * 3600000);
     const monthEnd = new Date(Date.UTC(year, month, 1) - 3 * 3600000);
     const prepaidByTenant = {};
@@ -75,17 +74,16 @@ module.exports = async (req, res) => {
     const advanceMonths = new Set(advancePayments.map((p) => p.tenant + ':' + p.year + ':' + p.month)).size;
 
     // Ayın beklenen kirası kira geçmişinden gelir; ileri tarihli zam bu ayı şişirmez.
-    const ownReceived = payments
-      .filter((payment) => !(payment.date && payment.date < monthStart))
-      .reduce((sum, payment) => sum + payment.amount, 0);
-    const totalExpected = statuses.reduce((sum, item) => sum + item.expected, 0) - prepaidIn;
+    const ownReceived = payments.reduce((sum, payment) => sum + payment.amount, 0);
+    const totalExpected = statuses.reduce((sum, item) => sum + item.expected, 0);
     const totalReceived = ownReceived + advanceReceived;
     const partialReceived = statuses.filter((item) => item.partial).reduce((sum, item) => sum + item.totalPaid, 0);
     const paidCount = statuses.filter((item) => item.paid).length;
     const partialCount = statuses.filter((item) => item.partial).length;
     const overdueCount = statuses.filter((item) => item.status === 'overdue').length;
     const upcomingCount = statuses.filter((item) => item.status === 'upcoming').length;
-    // Oran yalnız bu ayın kendi kirasına bakar; önden alınan para oranı şişirmez.
+    // Oran yalnız bu ayın kendi kirasına bakar (önceden alınanlar dahil);
+    // sonraki aylar için gelen para oranı şişirmez.
     const collectionRate = totalExpected
       ? Math.min(Math.round((Math.min(ownReceived, totalExpected) / totalExpected) * 100), 100)
       : statuses.length ? 100 : 0;

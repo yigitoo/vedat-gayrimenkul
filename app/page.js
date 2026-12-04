@@ -531,21 +531,18 @@ function MonthPulse({ metrics, period, statuses = [] }) {
     ? statuses.filter((item) => !item.paid && item.daysUntilDue < 0).length
     : metrics.overdueCount || 0;
   const items = [
-    {
-      key: "expected",
-      label: "Beklenen kira",
-      value: metrics.totalExpected,
-      meta: metrics.prepaidIn
-        ? formatCurrency(metrics.prepaidIn) + " önceden alındı, düşüldü"
-        : metrics.tenantCount + " kiracı",
-    },
+    { key: "expected", label: "Beklenen kira", value: metrics.totalExpected, meta: metrics.tenantCount + " kiracı" },
     {
       key: "received",
       label: "Tahsil edilen",
       value: metrics.totalReceived,
-      meta: metrics.advanceReceived
-        ? formatCurrency(metrics.advanceReceived) + " önden (" + metrics.advanceMonths + " ay) dahil"
-        : "%" + rate + " tamamlandı",
+      meta:
+        [
+          metrics.prepaidIn ? formatCurrency(metrics.prepaidIn) + " önceden alındı" : "",
+          metrics.advanceReceived ? formatCurrency(metrics.advanceReceived) + " önden dahil" : "",
+        ]
+          .filter(Boolean)
+          .join(" · ") || "%" + rate + " tamamlandı",
       tone: "ok",
     },
     {
