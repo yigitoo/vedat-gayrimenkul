@@ -5003,3 +5003,9 @@ body, .rail, .topbar, .tile, .panel, .row, .btn, .rail-link, .tab {
 @media (max-width: 720px) {
   .mode-switch .filter { flex: 1 0 auto; white-space: nowrap; }
 }
+
+/* Satır menüsü dokunmatikte en az 44 px. */
+@media (pointer: coarse) {
+  .row-menu-btn { width: 44px; height: 44px; }
+  .row-menu-item { min-height: 44px; }
+}

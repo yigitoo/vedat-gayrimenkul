@@ -2205,6 +2205,7 @@ export default function Page() {
     if (!dueTodayCells.length) return;
     setMarkingDue(true);
     const created = [];
+    const markedTenants = new Set();
     try {
       for (const { row, cell } of dueTodayCells) {
         const result = await apiRequest(
@@ -2215,7 +2216,10 @@ export default function Page() {
           },
           token
         );
-        if (result.payment?.id && !result.skipped) created.push(result.payment.id);
+        if (result.payment?.id && !result.skipped) {
+          created.push(result.payment.id);
+          markedTenants.add(row.tenantId);
+        }
       }
       setFlash({
         tone: "ok",
@@ -2243,7 +2247,8 @@ export default function Page() {
     } finally {
       setMarkingDue(false);
       setGridStamp((value) => value + 1);
-      watchRaise("*");
+      // Zam sorusu yalnız gerçekten işaretlenen kiracılar için açılabilir.
+      markedTenants.forEach((tenantId) => watchRaise(tenantId));
       await reload();
     }
   }
