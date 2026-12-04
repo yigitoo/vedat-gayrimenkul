@@ -513,6 +513,13 @@ function FullReportCard({ token, onFlash, onAuthError }) {
   );
 }
 
+/* Tahsilat gününe 3 gün ya da daha az kalmış (bugün dahil), ödenmemiş ve
+   eksik ödenmemiş kira. Özet'teki "Yaklaşan" sayısı ve Ödemeler › "3 gün" süzgeci. */
+const SOON_DAYS = 3;
+function isSoon(item) {
+  return !item.paid && !item.partial && item.daysUntilDue >= 0 && item.daysUntilDue <= SOON_DAYS;
+}
+
 /* ---------- Ayın nabzı ----------
    Takvimin üstünde o ayın para resmi: beklenen, gelen, kalan, gider, net.
    Takvimde ay değişince bu şerit de o aya döner. */
@@ -744,7 +751,8 @@ function OverviewView({ data, busy, raises, todayList, onGoTenants, onGoPayments
     { key: "paid", label: "Ödendi", tone: "ok", icon: CheckCircle, list: statuses.filter((item) => item.paid), amountKey: "totalPaid" },
     { key: "partial", label: "Eksik", tone: "warn", icon: WarningCircle, list: statuses.filter((item) => item.partial && !item.paid), amountKey: "remaining" },
     { key: "overdue", label: "Geciken", tone: "bad", icon: WarningCircle, list: statuses.filter((item) => item.status === "overdue"), amountKey: "remaining" },
-    { key: "upcoming", label: "Yaklaşan", tone: "calm", icon: Clock, list: statuses.filter((item) => item.status === "upcoming" || item.status === "pending"), amountKey: "remaining" },
+    // Yaklaşan: tahsilat gününe 3 gün ya da daha az kalan (bugün dahil), ödenmemiş kiralar.
+    { key: "upcoming", label: "Yaklaşan", tone: "calm", icon: Clock, list: statuses.filter(isSoon), amountKey: "remaining" },
   ];
 
   /* Geciken: yalnız bu ayın değil, önceki aylardan kalan bütün gecikmeler
@@ -793,7 +801,7 @@ function OverviewView({ data, busy, raises, todayList, onGoTenants, onGoPayments
   });
   const pendingRows = [...olderLate, ...currentRows];
   const dueShown = pendingRows.slice(0, 8);
-  const STATUS_NOTE = { paid: "tahsil edildi", partial: "kalan", overdue: "kalan", upcoming: "bekleniyor" };
+  const STATUS_NOTE = { paid: "tahsil edildi", partial: "kalan", overdue: "kalan", upcoming: "3 gün içinde" };
 
   return (
     <div className="view overview-view" data-busy={busy} aria-busy={busy}>
@@ -991,6 +999,7 @@ function PaymentsView({ data, busy, filter, onFilter, onPay, onDefer, onExport, 
       if (item.paid) return filter === "paid";
       if (filter === "partial") return item.partial;
       if (filter === "upcoming") return item.status === "upcoming" || item.status === "pending";
+      if (filter === "soon") return isSoon(item);
       return item.status === filter;
     })
     .filter((item) => matchesSearch(needle, item.tenant.name, item.tenant.address));
@@ -1005,7 +1014,7 @@ function PaymentsView({ data, busy, filter, onFilter, onPay, onDefer, onExport, 
         </p>
         <div className="view-actions">
           <div className="filters glass glass--chip" role="group" aria-label="Durum filtresi">
-            {[["all", "Tümü"], ["overdue", "Geciken"], ["partial", "Eksik"], ["upcoming", "Yaklaşan"], ["paid", "Ödendi"]].map(
+            {[["all", "Tümü"], ["overdue", "Geciken"], ["partial", "Eksik"], ["soon", "3 gün"], ["upcoming", "Yaklaşan"], ["paid", "Ödendi"]].map(
               ([key, label]) => (
                 <button
                   key={key}
@@ -1992,7 +2001,7 @@ export default function Page() {
       setPaymentTab("today");
       return;
     }
-    const map = { paid: "paid", partial: "partial", upcoming: "upcoming" };
+    const map = { paid: "paid", partial: "partial", upcoming: "soon" };
     if (map[target]) {
       setFilter(map[target]);
       setPaymentTab("period");
