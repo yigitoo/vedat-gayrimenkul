@@ -4795,3 +4795,7 @@ body, .rail, .topbar, .tile, .panel, .row, .btn, .rail-link, .tab {
 .restart-check { display: flex; align-items: center; gap: var(--a-2); font-size: var(--fs-sm); font-weight: 600; cursor: pointer; }
 .restart-check input { width: 18px; height: 18px; flex: none; accent-color: var(--accent); }
 .restart-preview { margin: 0; padding: var(--a-3); border-radius: var(--r-2); background: var(--accent-soft); border: 1px solid var(--accent-line); font-size: var(--fs-sm); color: var(--text); }
+
+/* Ayarlar · giriş kodu Telegram numarası */
+.otp-link-state { display: inline-flex; align-items: center; gap: var(--a-2); margin: 0; min-height: 44px; font-size: var(--fs-sm); font-weight: 600; }
+.otp-link-state svg { width: 16px; height: 16px; flex: none; }

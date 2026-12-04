@@ -5,8 +5,17 @@ let transporter;
 
 /* Taşıyıcı hazır mı. Alıcı listesi ayrı bir sorudur: hedefler artık
    ayarlardan gelir, ortam değişkeni yalnızca varsayılanı verir. */
+/* Google uygulama şifresi "abcd efgh ijkl mnop" diye boşluklu gösterilir;
+   Vercel'e boşluklu yapıştırılırsa Gmail reddedebilir. Boşluklar atılır. */
+function mailUser() {
+  return String(process.env.EMAIL_USER || '').trim();
+}
+function mailPass() {
+  return String(process.env.EMAIL_PASS || '').replace(/\s+/g, '');
+}
+
 function isMailConfigured() {
-  return Boolean(process.env.EMAIL_USER && process.env.EMAIL_PASS);
+  return Boolean(mailUser() && mailPass());
 }
 
 function getTransporter() {
@@ -15,8 +24,8 @@ function getTransporter() {
     transporter = nodemailer.createTransport({
       service: 'gmail',
       auth: {
-        user: process.env.EMAIL_USER,
-        pass: process.env.EMAIL_PASS,
+        user: mailUser(),
+        pass: mailPass(),
       },
     });
   }
@@ -42,7 +51,7 @@ async function deliver({ subject, text, html, recipients, attachments }) {
 
   try {
     await mailer.sendMail({
-      from: '"Vedat Gayrimenkul" <' + process.env.EMAIL_USER + '>',
+      from: '"Vedat Gayrimenkul" <' + mailUser() + '>',
       to: to.join(', '),
       subject,
       ...(html ? { html } : { text }),
@@ -51,9 +60,15 @@ async function deliver({ subject, text, html, recipients, attachments }) {
     });
     return { sent: true, recipients: to };
   } catch (error) {
-    console.error('E-posta gönderilemedi:', error);
     // Gmail kullanıcı adı ya da uygulama şifresini reddetti: kod değil ayar sorunu.
     const reason = error.code === 'EAUTH' ? 'auth_failed' : 'email_error';
+    if (reason === 'auth_failed') {
+      // Kalıcı ayar hatası: bir sonraki denemede yeniden bağlanılsın, ipucu kayda düşsün.
+      transporter = null;
+      console.error('E-posta gönderilemedi: Gmail girişi reddedildi (EMAIL_USER / EMAIL_PASS). Yeni bir Google uygulama şifresi oluşturup Vercel ortam değişkenini güncelle.', error.response || error.message);
+    } else {
+      console.error('E-posta gönderilemedi:', error);
+    }
     return { sent: false, reason, error: error.message, recipients: to };
   }
 }
