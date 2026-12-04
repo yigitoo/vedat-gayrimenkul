@@ -62,6 +62,7 @@ import DepositsView from "./components/Deposits";
 import PaymentGrid from "./components/PaymentGrid";
 import TodayDue from "./components/TodayDue";
 import BulkFixSheet from "./components/BulkFix";
+import RentArchive from "./components/RentArchive";
 import ReportsView from "./components/Reports";
 import SettingsView from "./components/Settings";
 import {
@@ -1344,6 +1345,8 @@ export default function Page() {
   const [paymentTab, setPaymentTab] = useState("grid");
   const [paymentQuery, setPaymentQuery] = useState("");
   const [gridYear, setGridYear] = useState(0);
+  const [rentArchive, setRentArchive] = useState(null);
+  const [archiveLoading, setArchiveLoading] = useState(false);
   const [grid, setGrid] = useState(null);
   const [gridLoading, setGridLoading] = useState(false);
   const [gridPending, setGridPending] = useState("");
@@ -1552,12 +1555,13 @@ export default function Page() {
     };
   }, [token, raiseStamp]);
 
-  // Yıl çizelgesi yalnız ödeme ekranı açıkken ve o sekmede çekilir.
+  // Kira dönemi çizelgesi (her kiracının güncel kira yılı) yalnız ödeme
+  // ekranı açıkken ve o sekmede çekilir.
   useEffect(() => {
-    if (view !== "payments" || paymentTab !== "grid" || !token || !gridYear) return undefined;
+    if (view !== "payments" || paymentTab !== "grid" || !token) return undefined;
     let cancelled = false;
     setGridLoading(true);
-    apiRequest("/api/payments?scope=year&year=" + gridYear, {}, token)
+    apiRequest("/api/payments?scope=rent", {}, token)
       .then((payload) => {
         if (!cancelled) setGrid(payload);
       })
@@ -1572,7 +1576,29 @@ export default function Page() {
     return () => {
       cancelled = true;
     };
-  }, [view, paymentTab, gridYear, gridStamp, token, signOut]);
+  }, [view, paymentTab, gridStamp, token, signOut]);
+
+  // Kira arşivi: kapanmış dönemler ve arşive alınan kiracılar.
+  useEffect(() => {
+    if (view !== "payments" || paymentTab !== "archive" || !token) return undefined;
+    let cancelled = false;
+    setArchiveLoading(true);
+    apiRequest("/api/payments?scope=archive", {}, token)
+      .then((payload) => {
+        if (!cancelled) setRentArchive(payload);
+      })
+      .catch((error) => {
+        if (cancelled) return;
+        if (error.status === 401) signOut("Oturum süresi doldu, tekrar giriş yapın.");
+        else setFlash({ tone: "bad", message: error.message });
+      })
+      .finally(() => {
+        if (!cancelled) setArchiveLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [view, paymentTab, gridStamp, token, signOut]);
 
   // Ödemeler'den çıkınca sekme Yıl tablosuna döner; bir sonraki açılış hep oradan başlar.
   useEffect(() => {
@@ -1989,13 +2015,14 @@ export default function Page() {
   /* Kutucuk tıklaması: işaretliyse dönemin kayıtları silinir, değilse
      dönemin açığı kadar tek kayıt düşer. Tutarı kullanıcı yazmaz. */
   async function toggleGridCell(row, cell) {
-    const key = row.tenantId + ":" + cell.month;
-    const label = MONTH_LONG[cell.month - 1] + " " + grid.year;
+    const cellYear = cell.year || grid.year;
+    const key = row.tenantId + ":" + cellYear + ":" + cell.month;
+    const label = MONTH_LONG[cell.month - 1] + " " + cellYear;
 
     /* Kayıt varsa dokunuş düzeltme penceresini açar: yanlış girilen ay
        tutarıyla birlikte oradan düzelir. Boş aya dokunuş hızlı yoldur. */
     if (cell.paid > 0) {
-      setModal({ type: "month", kind: "rent", row, cell, year: grid.year });
+      setModal({ type: "month", kind: "rent", row, cell, year: cellYear });
       return;
     }
 
@@ -2005,7 +2032,7 @@ export default function Page() {
         "/api/payments",
         {
           method: "POST",
-          body: JSON.stringify({ tenantId: row.tenantId, month: cell.month, year: grid.year, fill: true }),
+          body: JSON.stringify({ tenantId: row.tenantId, month: cell.month, year: cellYear, fill: true }),
         },
         token
       );
@@ -2583,6 +2610,14 @@ export default function Page() {
                       </span>
                     ) : null}
                   </button>
+                  <button
+                    type="button"
+                    className={"filter" + (paymentTab === "archive" ? " is-active" : "")}
+                    onClick={() => setPaymentTab("archive")}
+                    aria-pressed={paymentTab === "archive"}
+                  >
+                    Arşiv
+                  </button>
                 </div>
                 <div className="search glass glass--chip">
                   <MagnifyingGlass weight="bold" />
@@ -2601,17 +2636,24 @@ export default function Page() {
                   grid={grid}
                   busy={gridLoading}
                   pending={gridPending}
-                  onYear={setGridYear}
+                  exportYear={gridYear}
+                  onExportYearChange={setGridYear}
                   onToggle={toggleGridCell}
+                  onArchive={(row) => {
+                    setPaymentQuery(row.name);
+                    setPaymentTab("archive");
+                  }}
                   onOpenTenant={openTenantById}
                   onPay={(tenantId) => setModal({ type: "payment", tenantId })}
                   onDefer={(tenantId) => setModal({ type: "defer", tenantId })}
-                  onBulk={(row) => setModal({ type: "bulk", row, year: grid.year, currentMonth: grid.currentMonth })}
+                  onBulk={(row) => setModal({ type: "bulk", row, year: null, currentMonth: null })}
                   onExportMonth={exportPaymentMonth}
                   onExportYear={exportPaymentYear}
                   exportBusy={paymentExportBusy}
                   query={paymentQuery}
                 />
+              ) : paymentTab === "archive" ? (
+                <RentArchive data={rentArchive} busy={archiveLoading} query={paymentQuery} />
               ) : paymentTab === "today" ? (
                 <TodayDue
                   data={todayList}

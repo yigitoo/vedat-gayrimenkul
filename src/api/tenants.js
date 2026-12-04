@@ -140,6 +140,7 @@ module.exports = async (req, res) => {
 
     if (req.method === 'PATCH' && action === 'restore') {
       tenant.isActive = true;
+      tenant.archivedAt = null;
       tenant.deletedAt = null;
       await tenant.save();
       const notification = await notifyTenantRestored(tenant);
@@ -219,6 +220,7 @@ module.exports = async (req, res) => {
 
     if (req.method === 'DELETE') {
       tenant.isActive = false;
+      tenant.archivedAt = new Date();
       await tenant.save();
       const notification = await notifyTenantArchived(tenant);
       return res.status(200).json({ tenant: serializeTenant(tenant), notification });

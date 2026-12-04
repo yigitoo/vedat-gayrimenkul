@@ -39,6 +39,8 @@ const tenantSchema = new Schema({
   // TÜFE artış önerisi "şimdilik geç" denen kira yılı dönümleri; o yıl tekrar sorulmaz.
   raiseDismissedFor: { type: [Date], default: [] },
   isActive: { type: Boolean, default: true },
+  // Arşive alındığı an: arşivde son dönemin ortalaması bu aya kadar hesaplanır.
+  archivedAt: { type: Date, default: null },
   // Arşivden silinen kiracı hemen yok olmaz: 15 gün "Silinenler"de bekler,
   // bu sürede geri getirilebilir, sonra günlük cron kalıcı olarak temizler.
   deletedAt: { type: Date, default: null, index: true },

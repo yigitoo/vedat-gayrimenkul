@@ -4799,3 +4799,38 @@ body, .rail, .topbar, .tile, .panel, .row, .btn, .rail-link, .tab {
 /* Ayarlar · giriş kodu Telegram numarası */
 .otp-link-state { display: inline-flex; align-items: center; gap: var(--a-2); margin: 0; min-height: 44px; font-size: var(--fs-sm); font-weight: 600; }
 .otp-link-state svg { width: 16px; height: 16px; flex: none; }
+
+/* ---------- 59. Kira yılı kartı ve kira arşivi ---------- */
+/* Yıl tablosu kartı kendi kira yılını gösterir; zamla kapanan dönemler ve
+   arşive alınan kiracılar Ödemeler › Arşiv'de dönem dönem durur. */
+.pg-period { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--a-2); font-size: var(--fs-sm); color: var(--text-2); }
+.pg-period strong { color: var(--text); font-weight: 600; }
+.pg-period small { color: var(--text-3); }
+.ra-section { display: grid; gap: var(--a-3); }
+.ra-section h2 { margin: var(--a-2) 0 0; }
+.ra-tenant { display: grid; gap: var(--a-3); padding: var(--a-4) var(--a-5); border-radius: var(--r-3); }
+.ra-head { display: flex; align-items: center; gap: var(--a-3); }
+.ra-periods { display: grid; gap: var(--a-2); }
+.ra-period { border: 1px solid var(--line); border-radius: var(--r-2); background: var(--solid); }
+.ra-period summary { display: grid; gap: var(--a-2); padding: var(--a-3); cursor: pointer; list-style: none; }
+.ra-period summary::-webkit-details-marker { display: none; }
+.ra-period[open] summary { border-bottom: 1px solid var(--line); }
+.ra-period-main { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--a-2); }
+.ra-period-main strong { font-size: var(--fs-md); }
+.ra-figures, .ra-foot { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--a-2); }
+.ra-foot { grid-template-columns: repeat(3, minmax(0, 1fr)); padding-top: var(--a-3); border-top: 1px solid var(--line); }
+.ra-figures span, .ra-foot span { display: grid; gap: 2px; min-width: 0; }
+.ra-figures small, .ra-foot small { font-size: var(--fs-xs); color: var(--text-3); }
+.ra-figures strong { font-size: var(--fs-sm); }
+.ra-foot strong { font-size: var(--fs-md); }
+.ra-months { list-style: none; margin: 0; padding: var(--a-3); display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--a-1); }
+.ra-months li { display: grid; gap: 2px; padding: var(--a-2); border-radius: var(--r-1); background: var(--solid-2); font-size: var(--fs-xs); }
+.ra-months li strong { font-size: var(--fs-sm); }
+.ra-months li.is-paid { background: var(--ok-soft); }
+.ra-months li.is-partial { background: var(--warn-soft); }
+.ra-months li.is-empty { color: var(--text-3); }
+@media (max-width: 720px) {
+  .ra-tenant { padding: var(--a-4); border-radius: 18px; }
+  .ra-figures { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ra-months { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}

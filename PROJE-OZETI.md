@@ -36,7 +36,7 @@ Menü grupları: **Genel, Kira, İşletme, Planlama** + Ayarlar. Adres: `?ekran=
 |---|---|---|
 | Özet | `ozet` | Dönem tahsilatı (büyük rakam + ilerleme), açık bakiye/net gelir, durum kartları, bekleyen kiralar, gündem, son ödemeler |
 | Takvim | `takvim` | Ay/ajanda; üstte özet (beklenen, tahsil edilen, kalan, **geciken kira sayısı**, net) + yüzdeli tahsilat çizgisi; seçili günün altında **günün beklenen toplamı** (ödendikçe düşer) |
-| Ödemeler | `odemeler` | 3 sekme: **Yıl tablosu** (varsayılan; her açılışta buradan başlar; kiracı × 12 kutu, Toplu düzelt), **Dönem defteri**, **Günlük tahsilat** (üstte Gecikenler, ortada günün tahsilatı, en altta zam önerileri) |
+| Ödemeler | `odemeler` | 4 sekme: **Yıl tablosu** (varsayılan; her kiracının kartı kendi **kira yılını** gösterir, ör. Ara 26 – Kas 27; zam girilince yeni fiyatla 12 boş kutu; Toplu düzelt), **Dönem defteri**, **Günlük tahsilat** (üstte Gecikenler, ortada günün tahsilatı, en altta zam önerileri), **Arşiv** (kapanan kira yılları ve arşive alınan kiracılar; dönem ve kiracı başına toplam + aylık ortalama, Excel) |
 | Kiracılar | `kiracilar` | Kiracı dosyası, arşiv, silinenler (15 gün), zam önerileri |
 | Aidat | `aidat` | Aidat kalemleri × 12 ay |
 | Otobüs | `otobus` | Hat defteri: günlük hasılat, mazot, yövmiye |
@@ -125,6 +125,7 @@ Her madde: **istek → yapılan → PR**. Hepsi `master`'a birleştirildi.
 24. **Kiracı dosyası › Baştan başlat.** → Kiracının bütün ödemeleri ve ertelemeleri silinir, kira geçmişi tek satır (her ay aynı tutar), seçilen ay sözleşmenin ilk ayı; istenirse ilk ay ödendi yazılır. 12. kutu işaretlenince zam ekranı açılır. (`PATCH /api/tenants?action=restart`)
 25. **Giriş kodu: Gmail hatası ve Telegram numarası.** → Gmail EAUTH (uygulama şifresi reddi) giriş ekranında açıkça gösterilir, şifredeki boşluklar atılır. Ayarlar › Panel girişi: telefon numarası girilir; o numaranın Telegram'ında bota yazılıp "Numaramı paylaş" basılınca hesap yalnız giriş kodlarını alır (`Setting.otpPhone/otpChatIds`, `sendLoginCode`). Numara değişirse bağlı hesaplar silinir. (PR #16)
 26. **Ödemeler düzeni.** → Ödemeler her açılışta Yıl tablosuyla başlar; Günlük tahsilat sırası: Gecikenler, Günlük tahsilat, zam önerileri. (PR #16)
+27. **Kira yılı kartları ve kira arşivi.** → Yıl tablosu kiracı başına kira yılına göre (`scope=rent`, `src/utils/rentPeriods.js`); 12 kutu dolup zam girilince kart yeni döneme geçer, eski dönem Ödemeler › Arşiv'e (`scope=archive`). Arşive alınan kiracının dönemleri `archivedAt`'e kadar; toplam ve aylık ortalama. Dönemler saklanmaz, ödeme kayıtlarından hesaplanır (silinmez). Toplu düzelt iki yıla yayılan dönemi `{ periods }` ile yazar. (PR #17)
 22. **Gider notlarında ay özeti.** → Üstte seçili ayın toplamı, geçen aya göre fark, en çok giden alan, alanlara göre dağılım (dokununca süzer), en büyük 5 harcama. Kayda "alan" eklendi (otomatik tahmin; eski kayıtlar başlıktan tahmin edilir). (PR #13)
 
 ### Açık kalanlar / canlıda kontrol edilecekler
