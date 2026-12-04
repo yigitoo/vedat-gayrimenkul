@@ -800,7 +800,7 @@ function OverviewView({ data, busy, raises, todayList, onGoTenants, onGoPayments
   });
   const pendingRows = [...olderLate, ...currentRows];
   const dueShown = pendingRows.slice(0, 8);
-  const STATUS_NOTE = { paid: "tahsil edildi", partial: "kalan", overdue: "kalan", upcoming: "3 gün içinde" };
+  const STATUS_NOTE = { paid: "alındı", partial: "kalan", overdue: "kalan", upcoming: "3 günde" };
 
   return (
     <div className="view overview-view" data-busy={busy} aria-busy={busy}>
@@ -840,13 +840,12 @@ function OverviewView({ data, busy, raises, todayList, onGoTenants, onGoPayments
             ) : null}
           </dl>
         </div>
-        <div className="ov-strip-status" role="list" aria-label="Kira durumları">
+        <div className="ov-strip-status" role="group" aria-label="Kira durumları ve kısayollar">
           {groups.map((group) => {
             const Glyph = group.icon;
             return (
               <button
                 type="button"
-                role="listitem"
                 className={"ov-mini-status tone-card-" + group.tone}
                 key={group.key}
                 onClick={() => onGoPayments(group.key)}
@@ -861,43 +860,17 @@ function OverviewView({ data, busy, raises, todayList, onGoTenants, onGoPayments
               </button>
             );
           })}
-          <button
-            type="button"
-            role="listitem"
-            className="ov-mini-status is-link tone-card-accent"
-            onClick={onAddLedger}
-            aria-label="Gider gir: Gider notlarında yeni kayıt"
-          >
-            <span className="tone-accent"><Plus weight="bold" />Gider gir</span>
-            <strong className="num">{formatCurrency(metrics.ledgerTotal || 0)}</strong>
-            <small>bu ayki gider notu · yaz</small>
-          </button>
-          <button
-            type="button"
-            role="listitem"
-            className="ov-mini-status is-link"
-            onClick={() => onGoView("bus")}
-            aria-label="Otobüs sayfasına git"
-          >
-            <span><Bus weight="fill" />Otobüs</span>
-            <strong>Hat defteri</strong>
-            <small>hasılat ve masraf</small>
-          </button>
-          <button
-            type="button"
-            role="listitem"
-            className="ov-mini-status is-link"
-            onClick={() => onGoView("dues")}
-            aria-label="Aidat sayfasına git"
-          >
-            <span><Buildings weight="fill" />Aidat</span>
-            <strong className="num">{metrics.dueOutstanding ? formatCurrency(metrics.dueOutstanding) : "Tamam"}</strong>
-            <small>
-              {metrics.dueOutstanding
-                ? (metrics.dueOverdueCount ? metrics.dueOverdueCount + " gecikmiş · " : "") + "açık aidat"
-                : "bu ayın aidatı ödendi"}
-            </small>
-          </button>
+          <nav className="ov-shortcuts" aria-label="Kısayollar">
+            <button type="button" className="ov-shortcut is-accent" onClick={onAddLedger}>
+              <Plus weight="bold" />Gider gir
+            </button>
+            <button type="button" className="ov-shortcut" onClick={() => onGoView("bus")}>
+              <Bus weight="fill" />Otobüs
+            </button>
+            <button type="button" className="ov-shortcut" onClick={() => onGoView("dues")}>
+              <Buildings weight="fill" />Aidat
+            </button>
+          </nav>
         </div>
       </section>
 
