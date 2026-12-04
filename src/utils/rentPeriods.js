@@ -53,6 +53,11 @@ function raisedAt(tenant, anniversaryIndex) {
   });
 }
 
+// Zam sorusu bu dönüm için "şimdilik geç" ile kapatıldı mı.
+function dismissedAt(tenant, anniversaryIndex) {
+  return (tenant.raiseDismissedFor || []).some((date) => monthIndexOfDate(date) === anniversaryIndex);
+}
+
 function paidByMonth(payments) {
   const map = new Map();
   for (const payment of payments) {
@@ -117,7 +122,17 @@ function rentPeriods(tenant, payments, reference = new Date()) {
   let current = kToday;
   if (kToday > 0) {
     const previous = windowAt(kToday - 1);
+    const anniversary = start + 12 * kToday;
     if (previous.hasPayments && previous.unpaidDue) current = kToday - 1;
+    // 12 kutusu dolu ama zam henüz girilmemiş dönem, zam sorusu açıkken
+    // (dönümden sonraki ~2 ay) kartta kalır; "şimdilik geç" denirse ya da
+    // süre geçerse kart yeni döneme geçer, takılı kalmaz.
+    else if (
+      previous.fullyPaid &&
+      !raisedAt(tenant, anniversary) &&
+      !dismissedAt(tenant, anniversary) &&
+      todayIndex - anniversary < 2
+    ) current = kToday - 1;
   }
   while (windowAt(current).fullyPaid && raisedAt(tenant, start + 12 * (current + 1))) current += 1;
 
