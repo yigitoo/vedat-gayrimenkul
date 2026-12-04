@@ -14,7 +14,7 @@ import {
 } from "@phosphor-icons/react";
 import { SheetFrame } from "./Sheets";
 import MoneyField from "./MoneyField";
-import { apiRequest, formatCurrency, formatDate, initials, matchesSearch, normalizeSearch, parseMoney } from "../lib/client";
+import { apiRequest, cleanNote, formatCurrency, formatDate, initials, matchesSearch, normalizeSearch, parseMoney } from "../lib/client";
 
 /* Depozito takibi. Hiç işaretlenmemiş kiracı "Depozitosuz" (gri) sayılır ve
    toplamlara girmez; depozitosuz oturanlar için hiçbir şey yapmak gerekmez.
@@ -262,7 +262,7 @@ export default function DepositsView({ token, onFlash }) {
                   <span className="avatar">{initials(item.name)}</span>
                   <div className="who-copy">
                     <strong>{item.name}</strong>
-                    <span>{item.address}</span>
+                    {cleanNote(item.address) ? <span>{cleanNote(item.address)}</span> : null}
                   </div>
                 </div>
 
@@ -347,7 +347,7 @@ export default function DepositsView({ token, onFlash }) {
                     <span className="avatar">{initials(item.name)}</span>
                     <div className="who-copy">
                       <strong>{item.name}</strong>
-                      <span>{item.address}</span>
+                      {cleanNote(item.address) ? <span>{cleanNote(item.address)}</span> : null}
                     </div>
                   </div>
                   <div className="deposit-amount is-static">

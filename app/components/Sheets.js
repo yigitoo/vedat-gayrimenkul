@@ -280,7 +280,9 @@ export function PaymentSheet({ tenantId, tenants, period, amount, date, token, o
   const [form, setForm] = useState({
     tenantId: selected?.id || "",
     amount: amount || selected?.rentAmount || "",
-    date: date ? toDateInput(date) : toDateInput(new Date()),
+    // Takvimde ileri bir güne "ekle" denince ödeme ileri tarihli olmasın:
+    // varsayılan tarih en geç bugün (dönem yine o günün ayı olarak seçilir).
+    date: toDateInput(date && new Date(date) < new Date() ? date : new Date()),
     month: period.month,
     year: period.year,
     note: "",
@@ -330,7 +332,7 @@ export function PaymentSheet({ tenantId, tenants, period, amount, date, token, o
           />
           <div className="field">
             <label htmlFor="payment-date">Ödeme tarihi</label>
-            <input id="payment-date" type="date" value={form.date} onChange={(e) => update("date", e.target.value)} required />
+            <input id="payment-date" type="date" value={form.date} max={toDateInput(new Date())} onChange={(e) => update("date", e.target.value)} required />
           </div>
           <div className="field">
             <label htmlFor="payment-month">Dönem ayı</label>

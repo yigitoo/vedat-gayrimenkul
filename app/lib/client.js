@@ -297,3 +297,10 @@ export function writeAccent(value) {
     /* yoksay */
   }
 }
+
+// Adres ya da not yalnız nokta/çizgi gibi işaretlerden oluşuyorsa ("." "..")
+// boş sayılır; ekranda gösterilmez.
+export function cleanNote(value) {
+  const text = String(value || "").trim();
+  return /[\p{L}\p{N}]/u.test(text) ? text : "";
+}

@@ -13,6 +13,7 @@ const { isTelegramConfigured } = require('../services/telegram');
 const { isMailConfigured } = require('../utils/mailer');
 const { getSettings } = require('../services/settings');
 const Expense = require('../models/expense');
+const LedgerEntry = require('../models/ledgerEntry');
 const { serializeExpense } = require('../utils/api');
 const { buildAgenda } = require('../utils/reports');
 const { categoryLabel } = require('../utils/categories');
@@ -57,6 +58,13 @@ module.exports = async (req, res) => {
       ? Math.min(Math.round((totalReceived / totalExpected) * 100), 100)
       : 0;
     const totalExpense = expenses.reduce((sum, expense) => sum + expense.amount, 0);
+    // Gider notları (kişisel harcamalar) net kira gelirine karışmaz; Özet'te
+    // ayrı satırda "gider notları sonrası" gösterilir.
+    const ledgerRows = await LedgerEntry.aggregate([
+      { $match: { month, year } },
+      { $group: { _id: null, total: { $sum: '$amount' } } },
+    ]);
+    const ledgerTotal = ledgerRows[0]?.total || 0;
     const planned = await plannedFor(month, year);
     const dueItems = await Recurrence.find({ category: 'aidat' })
       .sort({ dayOfMonth: 1, title: 1 })
@@ -82,6 +90,8 @@ module.exports = async (req, res) => {
         upcomingCount,
         totalExpense,
         netIncome: totalReceived - totalExpense,
+        ledgerTotal,
+        afterLedger: totalReceived - totalExpense - ledgerTotal,
         dueExpected: dues.totals.expected,
         dueSettled: dues.totals.settled,
         dueOutstanding: dues.totals.outstanding,

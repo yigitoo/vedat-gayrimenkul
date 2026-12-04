@@ -1,7 +1,7 @@
 "use client";
 
 import { Archive, ArrowsClockwise, CheckCircle, DownloadSimple, SignOut } from "@phosphor-icons/react";
-import { downloadCsv, formatCurrency, formatDate, initials, matchesSearch, normalizeSearch } from "../lib/client";
+import { cleanNote, downloadCsv, formatCurrency, formatDate, initials, matchesSearch, normalizeSearch } from "../lib/client";
 
 /* Kira arşivi. Zam girilince kapanan kira yılları ve arşive alınan
    kiracıların dönemleri; dönem başına toplam ve aylık ortalama, kiracı
@@ -67,7 +67,7 @@ function TenantBlock({ item }) {
         <span className="who-copy">
           <strong>{item.name}</strong>
           <span>
-            {item.address}
+            {cleanNote(item.address)}
             {item.archivedAt ? " · arşive alındı " + formatDate(item.archivedAt) : ""}
           </span>
         </span>

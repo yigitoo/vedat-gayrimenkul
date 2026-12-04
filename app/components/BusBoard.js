@@ -146,9 +146,12 @@ export default function BusBoard({
           <p className="tile-meta">hasılatın %{t.gross ? Math.round((t.fuel / t.gross) * 100) : 0}&apos;i</p>
         </article>
         <article className="tile glass" style={{ "--i": 2 }}>
-          <div className="tile-head"><UsersThree weight="duotone" />Yövmiye + denekçi</div>
-          <div className="tile-value num">{formatCurrency(t.wage + t.fee)}</div>
-          <p className="tile-meta">{formatCurrency(t.wage)} yövmiye · {formatCurrency(t.fee)} denekçi</p>
+          <div className="tile-head"><UsersThree weight="duotone" />Yövmiye + denekçi + diğer</div>
+          <div className="tile-value num">{formatCurrency(t.wage + t.fee + (t.other || 0))}</div>
+          <p className="tile-meta">
+            {formatCurrency(t.wage)} yövmiye · {formatCurrency(t.fee)} denekçi
+            {t.other ? " · " + formatCurrency(t.other) + " diğer" : ""}
+          </p>
         </article>
         <article className="tile glass" style={{ "--i": 3 }}>
           <div className="tile-head"><TrendUp weight="duotone" />Kalan</div>
