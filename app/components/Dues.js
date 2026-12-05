@@ -1,9 +1,7 @@
 "use client";
 
 import {
-  ArrowsClockwise,
   Buildings,
-  CaretRight as Go,
   CaretLeft,
   CaretRight,
   CheckCircle,
@@ -55,7 +53,6 @@ export default function DuesView({
   onToggle,
   onCreate,
   onReprice,
-  onAlign,
   onEdit,
   onToggleActive,
   onDelete,
@@ -74,7 +71,6 @@ export default function DuesView({
 
   const totals = grid.totals;
   const offset = grid.offset || 0;
-  const alignCount = grid.rows.reduce((sum, row) => sum + (row.alignMoves ? row.alignMoves.length : 0), 0);
   const periodName = offset === 0 ? "Bu dönem" : offset < 0 ? Math.abs(offset) + " dönem önce" : offset + " dönem sonra";
 
   function exportCsv() {
@@ -130,17 +126,6 @@ export default function DuesView({
         </div>
       </div>
 
-      {offset === 0 && alignCount ? (
-        <button type="button" className="ov-raise-line glass dues-align" onClick={onAlign}>
-          <ArrowsClockwise weight="bold" />
-          <span>
-            <strong>{alignCount} işaretli ay</strong> eski takvim yılı görünümünden kaymış görünüyor; sözleşme
-            başlangıcından itibaren yerleştirilebilir.
-          </span>
-          <span className="ov-raise-go">Hizala <Go weight="bold" /></span>
-        </button>
-      ) : null}
-
       <div className="pg-legend" role="note">
         <span className="pg-key state-paid"><CheckCircle weight="fill" />Ödendi</span>
         <span className="pg-key state-overdue"><Clock weight="fill" />Gecikti</span>
@@ -153,7 +138,9 @@ export default function DuesView({
       {grid.rows.length ? (
         <div className="pg-table glass" role="table" aria-label="Aidat dönem tablosu">
           {grid.rows.map((row) => {
-            const covered = row.months.filter((cell) => cell.covered).length;
+            /* Sağda yalnız alınacak tutar: kırmızı (gecikmiş) kutuların toplamı. */
+            const late = row.months.filter((cell) => cellState(cell) === "overdue");
+            const lateTotal = late.reduce((sum, cell) => sum + (Number(cell.amount) || 0), 0);
             const meta = [
               row.unit ? row.title : null,
               row.tenantName || "Genel gider",
@@ -199,12 +186,12 @@ export default function DuesView({
                   })}
                 </div>
 
-                <div className="pg-sum">
-                  <strong className="num">{formatCurrency(row.settled)}</strong>
-                  <span className="num">
-                    {row.paidMonths}/{covered} ay · {formatMoneyShort(row.amount)}
-                    {row.outstanding ? <em className="tone-bad"> · {formatMoneyShort(row.outstanding)} açık</em> : null}
-                  </span>
+                <div
+                  className="pg-sum dues-due"
+                  title={late.length + " ay gecikti · alınacak aidat"}
+                  aria-label={"Alınacak aidat: " + formatCurrency(lateTotal) + " (" + late.length + " ay gecikti)"}
+                >
+                  <strong className={"num" + (lateTotal ? " tone-bad" : "")}>{formatCurrency(lateTotal)}</strong>
                 </div>
 
                 <RowMenu

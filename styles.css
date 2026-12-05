@@ -3412,9 +3412,6 @@ kbd {
 .sheet.glass--panel { background: var(--solid); backdrop-filter: none; -webkit-backdrop-filter: none; }
 .sheet-compact { width: min(440px, 100%); }
 .confirm-copy { margin: calc(var(--a-3) * -1) 0 var(--a-6); color: var(--text-2); font-size: var(--fs-md); line-height: 1.55; white-space: pre-line; }
-.dues-align { margin-bottom: var(--a-3); }
-/* Aidat hizalama şeridinde eylem telefonda da görünsün (Özet'teki zam şeridinde gizlenir). */
-.dues-align .ov-raise-go { display: inline-flex; }
 @keyframes sheet-in {
   from { opacity: 0; transform: translateY(14px) scale(0.98); }
   to { opacity: 1; transform: none; }
@@ -3482,6 +3479,8 @@ kbd {
 }
 .palette-search input::-webkit-search-cancel-button { display: none; }
 .palette-close { display: none; }
+/* Menü dokunuşla açılınca çerçeve çıkmasın; klavyeyle gelince genel :focus-visible halkası kalır. */
+.palette:focus:not(:focus-visible) { outline: none; }
 .palette-body {
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -4990,6 +4989,10 @@ body, .rail, .topbar, .tile, .panel, .row, .btn, .rail-link, .tab {
 .pg-sum strong { font-size: var(--fs-sm); }
 .pg-sum span { font-size: var(--fs-xs); color: var(--text-3); white-space: nowrap; }
 .pg-sum em { font-style: normal; }
+/* Aidatta sağ sütun tek tutar: gecikmiş kutuların toplamı (borç yoksa soluk). */
+.dues-due { align-content: center; }
+.dues-due strong { font-size: var(--fs-md); color: var(--text-3); }
+.dues-due strong.tone-bad { color: var(--bad); }
 .pg-row .pg-note { grid-column: 1 / -1; margin: 0; }
 
 .row-menu { position: relative; justify-self: end; }
