@@ -294,6 +294,7 @@ Tüm pencereler `SheetFrame({ eyebrow, title, wide, size, onClose })` ile açıl
 - Boşken hızlı işlemler ve bölümler; yazınca kiracılar, bölümler, işlemler, ayarlar tek listede. Ok tuşlarıyla gezinilir, etkin öğe `data-active="true"`.
 - Yeni bir eylem/ekran eklediğinde palette de bulunur olmasını sağla (`views`, `actions` dizileri). Arama için `normalizeSearch` / `matchesSearch` kullan.
 - Telefonda tam ekran, `.palette-close` görünür, klavye ipuçları gizlenir.
+- Odak: arama ikonu, ⌘K ve `/` arama kutusuna odaklanır. Alt bardaki **Menü** (`setMoreOpen("menu")` → `focusInput={false}`) ise yalnız pencereye odaklanır; telefonda klavye kendiliğinden açılmaz, kutuya dokununca açılır. Esc yine kapatır.
 
 ### Rozet ve durum
 `.pill .pill-ok|warn|bad|calm` + ikon + metin. Etiketler `statusView`'dan gelir: "Ödendi", "Eksik ödeme", "Gecikti", "Yaklaşıyor", "Ödenecek". Ayrıntı metni `statusDetail` ("3 gün gecikti", "Son gün bugün").

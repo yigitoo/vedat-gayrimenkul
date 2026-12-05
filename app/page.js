@@ -3037,7 +3037,7 @@ export default function Page() {
         <button
           type="button"
           className={"tab" + (moreActive ? " is-active" : "")}
-          onClick={() => setMoreOpen(true)}
+          onClick={() => setMoreOpen("menu")}
           aria-haspopup="dialog"
         >
           <List weight="bold" />
@@ -3053,6 +3053,7 @@ export default function Page() {
           current={view}
           privacy={privacy}
           theme={theme}
+          focusInput={moreOpen !== "menu"}
           onClose={() => setMoreOpen(false)}
           onGo={goTo}
           onAction={(next) => {

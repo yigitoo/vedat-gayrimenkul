@@ -3482,6 +3482,7 @@ kbd {
 }
 .palette-search input::-webkit-search-cancel-button { display: none; }
 .palette-close { display: none; }
+.palette:focus { outline: none; }
 .palette-body {
   overflow-y: auto;
   overscroll-behavior: contain;

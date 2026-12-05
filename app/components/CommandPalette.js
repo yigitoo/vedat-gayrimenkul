@@ -7,7 +7,9 @@ import { formatCurrency, initials, matchesSearch, normalizeSearch } from "../lib
 /* Her yerden açılan arama: ⌘K / Ctrl+K, "/" ya da menü düğmesi.
    Boşken hızlı işlemler ve bölümler görünür; yazınca kiracılar, bölümler,
    işlemler ve ayarlar tek listede süzülür, ok tuşlarıyla gezilir.
-   Telefonda tam ekran, geniş ekranda ortada bir pencere. */
+   Telefonda tam ekran, geniş ekranda ortada bir pencere.
+   Alt bardaki Menü ile açılınca (focusInput=false) arama kutusuna odaklanılmaz;
+   telefonda klavye ancak arama ikonuyla ya da kutuya dokununca açılır. */
 
 export default function CommandPalette({
   views,
@@ -16,6 +18,7 @@ export default function CommandPalette({
   current,
   privacy,
   theme,
+  focusInput = true,
   onClose,
   onGo,
   onAction,
@@ -28,13 +31,15 @@ export default function CommandPalette({
   const [cursor, setCursor] = useState(0);
   const inputRef = useRef(null);
   const listRef = useRef(null);
+  const dialogRef = useRef(null);
   const needle = normalizeSearch(query);
 
   useEffect(() => {
     const overflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const previous = document.activeElement;
-    inputRef.current?.focus();
+    if (focusInput) inputRef.current?.focus();
+    else dialogRef.current?.focus({ preventScroll: true });
     return () => {
       document.body.style.overflow = overflow;
       previous?.focus?.();
@@ -128,7 +133,10 @@ export default function CommandPalette({
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      <div className="palette" role="dialog" aria-modal="true" aria-label="Ara ve git" onKeyDown={onKeyDown}>
+      <div
+        ref={dialogRef}
+        tabIndex={-1}
+        className="palette" role="dialog" aria-modal="true" aria-label="Ara ve git" onKeyDown={onKeyDown}>
         <div className="palette-search">
           <MagnifyingGlass weight="bold" />
           <input
