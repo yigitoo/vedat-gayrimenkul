@@ -73,7 +73,7 @@ const themeBoot = `(function(){try{var s=localStorage.getItem("kira-akis-theme")
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="tr" className={inter.variable} suppressHydrationWarning>
+    <html lang="tr" className={inter.variable} data-density="compact" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeBoot }} />
       </head>
