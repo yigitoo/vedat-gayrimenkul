@@ -14,6 +14,8 @@ const settingSchema = new Schema({
   otpChatIds: { type: [String], default: [] },
   // Gider notları için kullanıcının eklediği alanlar (ör. Banka/teminat).
   ledgerCategories: { type: [{ key: String, label: String }], default: [] },
+  // Aidat toplamaya başlanan ay ('YYYY-MM'). Öncesindeki aidat kutuları pasif.
+  duesStart: { type: String, default: '' },
 }, { timestamps: true });
 
 // Sıcak yenilemede model ikinci kez derlenmesin.

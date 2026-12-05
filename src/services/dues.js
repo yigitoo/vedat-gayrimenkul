@@ -1,8 +1,9 @@
 const Expense = require('../models/expense');
 const Recurrence = require('../models/recurrence');
 const Payment = require('../models/payment');
+const Setting = require('../models/setting');
 const { now } = require('../utils/format');
-const { buildDuesPeriod, buildDuesRentGrid, buildDuesYearGrid, dueDateFor, withoutArchivedTenants } = require('../utils/dues');
+const { buildDuesPeriod, buildDuesRentGrid, buildDuesYearGrid, dueDateFor, startIndexOf, withoutArchivedTenants } = require('../utils/dues');
 const { notifyDueSettled, notifyDueReopened } = require('./notificationService');
 
 /* Aidat kalemi = kategorisi "aidat" olan düzenli gider. Panel ve bot bu
@@ -43,16 +44,33 @@ async function loadYearGrid(year) {
 
 /* Dönem çizelgesi: kiracıya bağlı kalem kiracının kira yılını izler; bunun
    için kiracının tamamı ve kira ödemeleri de okunur. */
+/* Aidat toplama başlangıcı. Kayıtlı değilse Ekim 2026 (aidat o ay
+   toplanmaya başlandı). Panelden değiştirilebilir. */
+const DEFAULT_DUES_START = '2026-10';
+
+async function getDuesStart() {
+  const doc = await Setting.findOne({ key: 'app' }).select('duesStart').lean();
+  return doc?.duesStart || DEFAULT_DUES_START;
+}
+
+async function setDuesStart(value) {
+  const text = String(value || '').trim();
+  if (text && startIndexOf(text) === null) throw new Error('Geçersiz başlangıç ayı.');
+  await Setting.findOneAndUpdate({ key: 'app' }, { $set: { duesStart: text || DEFAULT_DUES_START } }, { upsert: true });
+  return { duesStart: text || DEFAULT_DUES_START };
+}
+
 async function loadRentGrid(offset = 0) {
   const dues = withoutArchivedTenants(
     await Recurrence.find(dueFilter()).sort({ dayOfMonth: 1, title: 1 }).populate('tenant')
   );
   const tenantIds = dues.map((item) => item.tenant?._id).filter(Boolean);
-  const [expenses, payments] = await Promise.all([
+  const [expenses, payments, duesStart] = await Promise.all([
     Expense.find({ category: CATEGORY, recurrence: { $in: dues.map((item) => item._id) } }),
     tenantIds.length ? Payment.find({ tenant: { $in: tenantIds } }) : [],
+    getDuesStart(),
   ]);
-  return buildDuesRentGrid({ recurrences: dues, expenses, payments, offset });
+  return buildDuesRentGrid({ recurrences: dues, expenses, payments, offset, duesStart });
 }
 
 async function loadPeriod(month, year) {
@@ -231,4 +249,4 @@ async function toggleDue({ dueId, month, year, source = 'web' }) {
   return { ...result, action: 'marked' };
 }
 
-module.exports = { CATEGORY, alignDues, loadPeriod, loadRentGrid, loadYearGrid, markDuePaid, repriceDues, setDueAmount, toggleDue, unmarkDue };
+module.exports = { CATEGORY, DEFAULT_DUES_START, alignDues, getDuesStart, setDuesStart, loadPeriod, loadRentGrid, loadYearGrid, markDuePaid, repriceDues, setDueAmount, toggleDue, unmarkDue };

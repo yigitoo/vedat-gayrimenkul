@@ -3,6 +3,7 @@
 import {
   ArrowsClockwise,
   Buildings,
+  CalendarBlank,
   CaretRight as Go,
   CaretLeft,
   CaretRight,
@@ -15,6 +16,7 @@ import {
   Trash,
 } from "@phosphor-icons/react";
 import RowMenu from "./RowMenu";
+import { duesStartLabel } from "./DuesPriceSheet";
 import { cleanNote, downloadCsv, formatCurrency, formatDate, formatMoneyShort } from "../lib/client";
 
 const MONTH_LONG = [
@@ -32,6 +34,8 @@ const CELL = {
 };
 
 function cellState(cell) {
+  // Aidat toplama başlamadan önceki ay: işaretli olsa bile pasif.
+  if (cell.beforeStart) return "outside";
   if (cell.paid) return "paid";
   if (!cell.covered) return "outside";
   if (cell.status === "overdue") return "overdue";
@@ -41,9 +45,9 @@ function cellState(cell) {
 function cellTitle(row, cell) {
   const period = MONTH_LONG[cell.month - 1] + (cell.year ? " " + cell.year : "");
   const state = CELL[cellState(cell)].label;
-  const tail = cell.paid
-    ? "Tutarı düzeltmek için dokunun."
-    : cell.covered ? "Ödendi olarak işaretlemek için dokunun." : "Bu ay aidat dönemi dışında.";
+  const tail = cell.beforeStart
+    ? "Aidat toplaması bu aydan sonra başladı."
+    : cell.paid ? "Tutarı düzeltmek için dokunun." : cell.covered ? "Ödendi olarak işaretlemek için dokunun." : "Bu ay aidat dönemi dışında.";
   return `${row.label} · ${period} · ${state} · ${formatCurrency(cell.amount)}. ${tail}`;
 }
 
@@ -56,6 +60,7 @@ export default function DuesView({
   onCreate,
   onReprice,
   onAlign,
+  onStart,
   onEdit,
   onToggleActive,
   onDelete,
@@ -145,8 +150,14 @@ export default function DuesView({
         <span className="pg-key state-paid"><CheckCircle weight="fill" />Ödendi</span>
         <span className="pg-key state-overdue"><Clock weight="fill" />Gecikti</span>
         <span className="pg-key state-pending"><Clock weight="fill" />Bekliyor</span>
+        {grid.duesStart ? (
+          <button type="button" className="dues-start-chip" onClick={onStart}>
+            <CalendarBlank weight="bold" />
+            Toplama başlangıcı: <strong>{duesStartLabel(grid.duesStart)}</strong>
+          </button>
+        ) : null}
         <span className="pg-hint">
-          Boş kareye dokun: ödendi işaretlenir, gider kaydı oluşur. Dolu kareye dokun: tutarı düzelt. "—" dönem dışı.
+          Boş kareye dokun: ödendi işaretlenir, gider kaydı oluşur. Dolu kareye dokun: tutarı düzelt. "—" dönem dışı (toplama başlamadan önceki aylar).
         </span>
       </div>
 

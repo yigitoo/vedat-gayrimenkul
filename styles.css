@@ -3413,6 +3413,15 @@ kbd {
 .sheet-compact { width: min(440px, 100%); }
 .confirm-copy { margin: calc(var(--a-3) * -1) 0 var(--a-6); color: var(--text-2); font-size: var(--fs-md); line-height: 1.55; white-space: pre-line; }
 .dues-align { margin-bottom: var(--a-3); }
+.dues-start-chip {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 32px;
+  padding: 0 var(--a-3); border: 1px solid var(--line); border-radius: var(--r-full);
+  background: var(--solid); color: var(--text-2); font: inherit; font-size: var(--fs-xs); cursor: pointer;
+}
+.dues-start-chip strong { color: var(--text); }
+.dues-start-chip svg { width: 14px; height: 14px; }
+@media (pointer: coarse) { .dues-start-chip { min-height: 44px; } }
+.dues-start-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--a-3); }
 /* Aidat hizalama şeridinde eylem telefonda da görünsün (Özet'teki zam şeridinde gizlenir). */
 .dues-align .ov-raise-go { display: inline-flex; }
 @keyframes sheet-in {

@@ -25,9 +25,12 @@ function sortDues(recurrences) {
   });
 }
 
-function rowSummary(item, id, months) {
+/* onlyCovered: dönem çizelgesinde yalnız aktif (dönem içi) aylar sayılır;
+   toplama başlamadan önceki aylar (işaretli olsa bile) pasif "—" görünür ve toplama girmez. */
+function rowSummary(item, id, months, { onlyCovered = false } = {}) {
+  const counts = (cell) => cell.paid && (!onlyCovered || cell.covered);
   const expected = months.reduce((sum, cell) => sum + (cell.covered ? cell.amount : 0), 0);
-  const settled = months.reduce((sum, cell) => sum + (cell.paid ? cell.amount : 0), 0);
+  const settled = months.reduce((sum, cell) => sum + (counts(cell) ? cell.amount : 0), 0);
   return {
     dueId: id,
     title: item.title,
@@ -43,7 +46,7 @@ function rowSummary(item, id, months) {
     startDate: item.startDate ? new Date(item.startDate).toISOString() : null,
     endDate: item.endDate ? new Date(item.endDate).toISOString() : null,
     months,
-    paidMonths: months.filter((cell) => cell.paid).length,
+    paidMonths: months.filter(counts).length,
     coveredMonths: months.filter((cell) => cell.covered).length,
     openMonths: months.filter((cell) => cell.status === 'overdue').length,
     expected,
@@ -169,7 +172,7 @@ function buildDuesYearGrid({ year, recurrences, expenses, reference = now().toDa
    ödenmiş aylar "kaymış" sayılır ve dönemin boş kutularına baştan sırayla
    yerleştirilmek üzere önerilir. Hiçbir şey kendiliğinden taşınmaz; panel
    önce listeyi gösterir, onaylanınca uygulanır. */
-function planAlignment(item, id, from, months, expenses, monthIndexOfDate) {
+function planAlignment(item, id, from, months, expenses, monthIndexOfDate, collectFrom = null) {
   const tenant = item.tenant && item.tenant._id ? item.tenant : null;
   if (!tenant) return [];
   const to = from + 11;
@@ -178,8 +181,10 @@ function planAlignment(item, id, from, months, expenses, monthIndexOfDate) {
   const candidates = expenses
     .filter((expense) => expense.paid && String(expense.recurrence) === id)
     .map((expense) => ({ expense, index: expense.year * 12 + (expense.month - 1) }))
-    .filter(({ index }) => (index < from || index > to) && years.has(Math.floor(index / 12)))
-    .filter(({ index }) => index < contract || index > to)
+    .filter(({ index }) => years.has(Math.floor(index / 12)))
+    // Dönem içinde aktif bir kutuda duran işaret yerindedir.
+    .filter(({ index }) => !(index >= from && index <= to && (collectFrom === null || index >= collectFrom)))
+    .filter(({ index }) => index < contract || index > to || (collectFrom !== null && index < collectFrom))
     .sort((a, b) => a.index - b.index);
   const slots = months.filter((cell) => !cell.paid && cell.covered);
   return candidates.slice(0, slots.length).map(({ expense }, i) => {
@@ -200,7 +205,17 @@ function planAlignment(item, id, from, months, expenses, monthIndexOfDate) {
    tarihinin ayından, o da yoksa Ocak'tan sayılır. offset ile önceki ve
    sonraki dönemlere geçilir. Kutular yıl aşabildiği için her kutu kendi
    yılını taşır. */
-function buildDuesRentGrid({ recurrences, expenses, payments = [], offset = 0, reference = now().toDate() }) {
+/* Aidat toplama başlangıcı ('YYYY-MM') ay sayısına; geçersizse null. */
+function startIndexOf(value) {
+  const match = /^(\d{4})-(\d{2})$/.exec(String(value || ''));
+  if (!match) return null;
+  const month = Number(match[2]);
+  if (month < 1 || month > 12) return null;
+  return Number(match[1]) * 12 + (month - 1);
+}
+
+function buildDuesRentGrid({ recurrences, expenses, payments = [], offset = 0, duesStart = '', reference = now().toDate() }) {
+  const collectFrom = startIndexOf(duesStart);
   const { rentPeriods, monthIndexOfDate } = require('./rentPeriods');
   const today = new Date(reference);
   today.setHours(0, 0, 0, 0);
@@ -238,7 +253,9 @@ function buildDuesRentGrid({ recurrences, expenses, payments = [], offset = 0, r
     const months = Array.from({ length: 12 }, (unused, index) => {
       const monthIndex = from + index;
       const { year, month } = fromIndex(monthIndex);
-      const covered = coversWindow(item, month, year, linked);
+      // Aidat toplamaya başlanmadan önceki aylar pasif "—"; eski işaret varsa Hizala ile taşınır.
+      const beforeStart = collectFrom !== null && monthIndex < collectFrom;
+      const covered = !beforeStart && coversWindow(item, month, year, linked);
       const expense = byCell.get(id + ':' + year + ':' + month) || null;
       const dueDate = dueDateFor(item, month, year);
       const dueDay = new Date(dueDate);
@@ -250,6 +267,7 @@ function buildDuesRentGrid({ recurrences, expenses, payments = [], offset = 0, r
         year,
         label: shortLabel(monthIndex),
         isCurrent: monthIndex === todayIndex,
+        beforeStart,
         covered,
         recorded: Boolean(expense),
         paid,
@@ -262,7 +280,7 @@ function buildDuesRentGrid({ recurrences, expenses, payments = [], offset = 0, r
       };
     });
 
-    const alignMoves = offset === 0 ? planAlignment(item, id, from, months, expenses, monthIndexOfDate) : [];
+    const alignMoves = offset === 0 ? planAlignment(item, id, from, months, expenses, monthIndexOfDate, collectFrom) : [];
 
     // Bu dönemden önce/sonra işaretlenmiş aylar: dönem kaydığında gözden kaçmasın.
     let earlierPaid = 0;
@@ -275,7 +293,7 @@ function buildDuesRentGrid({ recurrences, expenses, payments = [], offset = 0, r
     }
 
     return {
-      ...rowSummary(item, id, months),
+      ...rowSummary(item, id, months, { onlyCovered: true }),
       earlierPaid,
       laterPaid,
       alignMoves,
@@ -283,7 +301,7 @@ function buildDuesRentGrid({ recurrences, expenses, payments = [], offset = 0, r
     };
   });
 
-  return { mode: 'rent', offset, rows, totals: gridTotals(rows) };
+  return { mode: 'rent', offset, duesStart: collectFrom === null ? '' : duesStart, rows, totals: gridTotals(rows) };
 }
 
 /* Tek dönemin aidat özeti: aylık rapor ve panel için. */
@@ -333,6 +351,7 @@ module.exports = {
   buildDuesRentGrid,
   buildDuesYearGrid,
   coversPeriod,
+  startIndexOf,
   dueDateFor,
   withoutArchivedTenants,
 };
