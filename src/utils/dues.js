@@ -85,6 +85,22 @@ function coversPeriod(item, month, year) {
   return true;
 }
 
+/* Dönem çizelgesinde kutu ay bazında değerlendirilir (gün değil): kalem
+   ayın 20'sinde eklendiyse o ayın kutusu da işaretlenebilir. Kiracıya bağlı
+   kalemde dönem kiracının kira yılıdır; 12 kutunun hepsi işaretlenebilir,
+   kalemin eklenme tarihi kutuları kesmez. Açıkça girilmiş bitiş tarihinden
+   sonraki aylar dönem dışıdır. */
+function coversWindow(item, month, year, linked) {
+  const index = year * 12 + (month - 1);
+  const monthOf = (date) => {
+    const d = new Date(new Date(date).getTime() + 3 * 3600000);
+    return d.getUTCFullYear() * 12 + d.getUTCMonth();
+  };
+  if (!linked && item.startDate && index < monthOf(item.startDate)) return false;
+  if (item.endDate && index > monthOf(item.endDate)) return false;
+  return true;
+}
+
 function cellStatus({ covered, paid, recorded, daysUntilDue }) {
   if (!covered) return 'outside';
   if (paid) return 'paid';
@@ -217,11 +233,12 @@ function buildDuesRentGrid({ recurrences, expenses, payments = [], offset = 0, r
   const rows = sortDues(recurrences).map((item) => {
     const id = item._id.toString();
     const from = windowStart(item) + 12 * offset;
+    const linked = Boolean(item.tenant && item.tenant._id && item.tenant.rentAmount !== undefined);
 
     const months = Array.from({ length: 12 }, (unused, index) => {
       const monthIndex = from + index;
       const { year, month } = fromIndex(monthIndex);
-      const covered = coversPeriod(item, month, year);
+      const covered = coversWindow(item, month, year, linked);
       const expense = byCell.get(id + ':' + year + ':' + month) || null;
       const dueDate = dueDateFor(item, month, year);
       const dueDay = new Date(dueDate);
