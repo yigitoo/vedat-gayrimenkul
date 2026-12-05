@@ -1449,7 +1449,7 @@ export default function Page() {
   const [todayList, setTodayList] = useState(null);
   const [todayLoading, setTodayLoading] = useState(false);
   const [todayPending, setTodayPending] = useState("");
-  const [duesYear, setDuesYear] = useState(0);
+  const [duesOffset, setDuesOffset] = useState(0);
   const [dues, setDues] = useState(null);
   const [duesLoading, setDuesLoading] = useState(false);
   const [duesPending, setDuesPending] = useState("");
@@ -1506,7 +1506,6 @@ export default function Page() {
     setSession(loadSession());
     setPeriod(currentPeriod());
     setGridYear(currentPeriod().year);
-    setDuesYear(currentPeriod().year);
     setBusPeriod(currentPeriod());
     setTheme(readTheme());
     setPrivacy(readPrivacy());
@@ -1781,10 +1780,10 @@ export default function Page() {
 
   // Aidat çizelgesi de yalnız kendi ekranında çekilir.
   useEffect(() => {
-    if (view !== "dues" || !token || !duesYear) return undefined;
+    if (view !== "dues" || !token) return undefined;
     let cancelled = false;
     setDuesLoading(true);
-    apiRequest("/api/dues?year=" + duesYear, {}, token)
+    apiRequest("/api/dues?scope=rent&offset=" + duesOffset, {}, token)
       .then((payload) => {
         if (!cancelled) setDues(payload);
       })
@@ -1799,7 +1798,7 @@ export default function Page() {
     return () => {
       cancelled = true;
     };
-  }, [view, duesYear, duesStamp, token, signOut]);
+  }, [view, duesOffset, duesStamp, token, signOut]);
 
   // Otobüs defteri de yalnız kendi ekranında çekilir.
   useEffect(() => {
@@ -2242,11 +2241,11 @@ export default function Page() {
   /* Aidat kutucuğu: işaretlenince o dönemin gider kaydı oluşur ve ödendi
      olur; kaldırılınca kayıt durur ama ödenmemiş sayılır — borç kaybolmasın. */
   async function toggleDueCell(row, cell) {
-    const key = row.dueId + ":" + cell.month;
-    const label = MONTH_LONG[cell.month - 1] + " " + dues.year;
+    const key = row.dueId + ":" + cell.year + ":" + cell.month;
+    const label = MONTH_LONG[cell.month - 1] + " " + cell.year;
 
     if (cell.paid) {
-      setModal({ type: "month", kind: "due", row, cell, year: dues.year });
+      setModal({ type: "month", kind: "due", row, cell, year: cell.year });
       return;
     }
 
@@ -2254,7 +2253,7 @@ export default function Page() {
     try {
       const result = await apiRequest(
         "/api/dues",
-        { method: "POST", body: JSON.stringify({ dueId: row.dueId, month: cell.month, year: dues.year }) },
+        { method: "POST", body: JSON.stringify({ dueId: row.dueId, month: cell.month, year: cell.year }) },
         token
       );
       setFlash({
@@ -2828,7 +2827,7 @@ export default function Page() {
               grid={dues}
               busy={duesLoading}
               pending={duesPending}
-              onYear={setDuesYear}
+              onOffset={setDuesOffset}
               onToggle={toggleDueCell}
               onCreate={() => setModal({ type: "due" })}
               onEdit={(row) => setModal({ type: "due", item: row })}

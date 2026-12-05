@@ -1,7 +1,8 @@
 const Expense = require('../models/expense');
 const Recurrence = require('../models/recurrence');
+const Payment = require('../models/payment');
 const { now } = require('../utils/format');
-const { buildDuesPeriod, buildDuesYearGrid, dueDateFor, withoutArchivedTenants } = require('../utils/dues');
+const { buildDuesPeriod, buildDuesRentGrid, buildDuesYearGrid, dueDateFor, withoutArchivedTenants } = require('../utils/dues');
 const { notifyDueSettled, notifyDueReopened } = require('./notificationService');
 
 /* Aidat kalemi = kategorisi "aidat" olan düzenli gider. Panel ve bot bu
@@ -38,6 +39,20 @@ async function loadYearGrid(year) {
     Expense.find({ year, category: CATEGORY, recurrence: { $ne: null } }),
   ]);
   return buildDuesYearGrid({ year, recurrences, expenses });
+}
+
+/* Dönem çizelgesi: kiracıya bağlı kalem kiracının kira yılını izler; bunun
+   için kiracının tamamı ve kira ödemeleri de okunur. */
+async function loadRentGrid(offset = 0) {
+  const dues = withoutArchivedTenants(
+    await Recurrence.find(dueFilter()).sort({ dayOfMonth: 1, title: 1 }).populate('tenant')
+  );
+  const tenantIds = dues.map((item) => item.tenant?._id).filter(Boolean);
+  const [expenses, payments] = await Promise.all([
+    Expense.find({ category: CATEGORY, recurrence: { $in: dues.map((item) => item._id) } }),
+    tenantIds.length ? Payment.find({ tenant: { $in: tenantIds } }) : [],
+  ]);
+  return buildDuesRentGrid({ recurrences: dues, expenses, payments, offset });
 }
 
 async function loadPeriod(month, year) {
@@ -164,4 +179,4 @@ async function toggleDue({ dueId, month, year, source = 'web' }) {
   return { ...result, action: 'marked' };
 }
 
-module.exports = { CATEGORY, loadPeriod, loadYearGrid, markDuePaid, setDueAmount, toggleDue, unmarkDue };
+module.exports = { CATEGORY, loadPeriod, loadRentGrid, loadYearGrid, markDuePaid, setDueAmount, toggleDue, unmarkDue };
