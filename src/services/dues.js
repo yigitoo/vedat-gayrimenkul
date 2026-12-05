@@ -166,6 +166,24 @@ async function setDueAmount({ dueId, month, year, amount, paid = true, source = 
   return { due, expense, notification, action: 'set', ...period };
 }
 
+/* Aidat fiyat değişikliği: seçilen kalemlerin tutarı yenilenir, ödenmemiş
+   (kalan) bütün ayların kaydı da yeni tutara çekilir. Ödenmiş aylar
+   gerçekleşmiş harcamadır, onlara dokunulmaz. */
+async function repriceDues({ dueIds, amount }) {
+  const tutar = Math.round((Number(amount) || 0) * 100) / 100;
+  if (tutar <= 0) throw new Error('Aidat tutarı pozitif olmalı.');
+  const ids = [...new Set((dueIds || []).map(String))];
+  if (!ids.length) throw new Error('Geçersiz aidat kalemi: en az bir kalem seçin.');
+  const dues = await Recurrence.find({ _id: { $in: ids }, category: CATEGORY }).select('_id');
+  if (dues.length !== ids.length) throw new Error('Aidat kalemi bulunamadı.');
+  const found = dues.map((item) => item._id);
+  const [kalemler, aylar] = await Promise.all([
+    Recurrence.updateMany({ _id: { $in: found } }, { $set: { amount: tutar } }),
+    Expense.updateMany({ recurrence: { $in: found }, paid: false }, { $set: { amount: tutar } }),
+  ]);
+  return { amount: tutar, dueCount: kalemler.modifiedCount || 0, openMonths: aylar.modifiedCount || 0 };
+}
+
 async function toggleDue({ dueId, month, year, source = 'web' }) {
   const period = normalizePeriod(month, year);
   const due = await findDue(dueId);
@@ -179,4 +197,4 @@ async function toggleDue({ dueId, month, year, source = 'web' }) {
   return { ...result, action: 'marked' };
 }
 
-module.exports = { CATEGORY, loadPeriod, loadRentGrid, loadYearGrid, markDuePaid, setDueAmount, toggleDue, unmarkDue };
+module.exports = { CATEGORY, loadPeriod, loadRentGrid, loadYearGrid, markDuePaid, repriceDues, setDueAmount, toggleDue, unmarkDue };

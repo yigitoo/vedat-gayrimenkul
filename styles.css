@@ -4281,6 +4281,11 @@ body, .rail, .topbar, .tile, .panel, .row, .btn, .rail-link, .tab {
 .bulk-sheet { gap: var(--a-4); }
 .bulk-check { display: flex; gap: var(--a-2); align-items: flex-start; font-size: var(--fs-sm); color: var(--text-2); }
 .bulk-check input { width: 18px; height: 18px; margin-top: 2px; flex: none; accent-color: var(--accent); }
+.dues-price-list { border: 0; margin: 0; padding: 0; display: grid; gap: var(--a-2); }
+.dues-price-list legend { padding: 0; margin-bottom: var(--a-2); font-size: var(--fs-sm); font-weight: 600; color: var(--text-2); }
+.dues-price-list .bulk-check { align-items: center; min-height: 44px; }
+.dues-price-list .bulk-check > span:first-of-type { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dues-price-list strong { color: var(--text); }
 .bulk-months { border: 0; margin: 0; padding: 0; display: grid; gap: var(--a-2); }
 .bulk-months legend { padding: 0; margin-bottom: var(--a-2); font-size: var(--fs-sm); font-weight: 600; color: var(--text-2); }
 .bulk-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--a-2); }

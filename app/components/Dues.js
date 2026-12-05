@@ -9,6 +9,7 @@ import {
   DownloadSimple,
   PencilSimple,
   Plus,
+  Tag,
   Trash,
 } from "@phosphor-icons/react";
 import RowMenu from "./RowMenu";
@@ -51,6 +52,7 @@ export default function DuesView({
   onOffset,
   onToggle,
   onCreate,
+  onReprice,
   onEdit,
   onToggleActive,
   onDelete,
@@ -107,6 +109,12 @@ export default function DuesView({
               <CaretRight weight="bold" />
             </button>
           </div>
+          {grid.rows.length ? (
+            <button className="btn btn-glass btn-sm" type="button" onClick={onReprice}>
+              <Tag weight="bold" />
+              Tutar değiştir
+            </button>
+          ) : null}
           <button className="btn btn-glass btn-sm" type="button" onClick={exportCsv}>
             <DownloadSimple weight="bold" />
             Dışa aktar

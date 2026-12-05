@@ -55,6 +55,7 @@ import CalendarBoard from "./components/Calendar";
 import BusBoard from "./components/BusBoard";
 import { BusDaySheet, BusSheet } from "./components/BusSheets";
 import DuesView from "./components/Dues";
+import DuesPriceSheet from "./components/DuesPriceSheet";
 import MonthSheet from "./components/MonthSheet";
 import LedgerView from "./components/Ledger";
 import TodosView from "./components/Todos";
@@ -2830,6 +2831,7 @@ export default function Page() {
               onOffset={setDuesOffset}
               onToggle={toggleDueCell}
               onCreate={() => setModal({ type: "due" })}
+              onReprice={() => setModal({ type: "duesPrice" })}
               onEdit={(row) => setModal({ type: "due", item: row })}
               onToggleActive={toggleDueActive}
               onDelete={deleteDue}
@@ -3192,6 +3194,19 @@ export default function Page() {
             setGridStamp((value) => value + 1);
             setDuesStamp((value) => value + 1);
             if (tenantId) watchRaise(tenantId);
+            await reload();
+          }}
+        />
+      ) : null}
+      {modal?.type === "duesPrice" && dues ? (
+        <DuesPriceSheet
+          rows={dues.rows}
+          token={token}
+          onClose={() => setModal(null)}
+          onSaved={async (message) => {
+            setModal(null);
+            setFlash({ tone: "ok", message });
+            setDuesStamp((value) => value + 1);
             await reload();
           }}
         />
