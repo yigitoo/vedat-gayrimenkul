@@ -151,7 +151,7 @@ function displayPhone(value) {
   return local.slice(0, 4) + " " + local.slice(4, 7) + " " + local.slice(7, 9) + " " + local.slice(9);
 }
 
-export default function SettingsView({ data, busy, saving, running, onSave, onRun, density = "compact", onDensity }) {
+export default function SettingsView({ data, busy, saving, running, onSave, onRun }) {
   const settings = data.settings;
   const [emails, setEmails] = useState(settings.emailRecipients);
   const [chats, setChats] = useState(settings.telegramChatIds);
@@ -243,33 +243,6 @@ export default function SettingsView({ data, busy, saving, running, onSave, onRu
           inputMode="email"
         />
       </div>
-
-      <article className="panel glass">
-        <div className="panel-head">
-          <div>
-            <p className="eyebrow">Görünüm</p>
-            <h2>Yoğunluk</h2>
-          </div>
-        </div>
-        <p className="setting-lead">
-          Kompakt: satırlar ve kartlar sık, bir ekrana daha çok kiracı sığar. Rahat: geniş boşluklar. Üst çubuktaki
-          düğmeyle de anında geçebilirsin.
-        </p>
-        <div className="tax-method" role="radiogroup" aria-label="Görünüm yoğunluğu">
-          {[["compact", "Kompakt"], ["comfy", "Rahat"]].map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              role="radio"
-              aria-checked={density === key}
-              className={"tax-method-btn" + (density === key ? " is-on" : "")}
-              onClick={() => { if (density !== key && onDensity) onDensity(); }}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      </article>
 
       <article className="panel glass">
         <div className="panel-head">

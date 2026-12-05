@@ -5013,6 +5013,10 @@ body, .rail, .topbar, .tile, .panel, .row, .btn, .rail-link, .tab {
 @media (max-width: 720px) {
   .mode-switch .filter { flex: 1 0 auto; white-space: nowrap; }
 }
+/* Telefonda (iPhone 13 = 390 px) dört sekme kaydırmadan sığsın. */
+@media (max-width: 480px) {
+  .mode-switch .filter { padding: 0 var(--a-2); font-size: var(--fs-xs, 12px); letter-spacing: -0.01em; }
+}
 
 /* Satır menüsü dokunmatikte en az 44 px. */
 @media (pointer: coarse) {

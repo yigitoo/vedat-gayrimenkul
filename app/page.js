@@ -43,8 +43,6 @@ import {
   SquaresFour,
   Sun,
   TrendUp,
-  ArrowsInLineVertical,
-  ArrowsOutLineVertical,
   Trash,
   UserPlus,
   UsersThree,
@@ -1464,32 +1462,7 @@ export default function Page() {
   const [modal, setModal] = useState(null);
   const [flash, setFlash] = useState(null);
   const [theme, setTheme] = useState("light");
-  // Görünüm yoğunluğu: "compact" (varsayılan, sık satırlar) ya da "comfy".
-  // Tek aralık ölçeğine bağlı; <html data-density> ile her sayfaya uygulanır.
-  const [density, setDensity] = useState("compact");
-  useEffect(() => {
-    let stored = "compact";
-    try {
-      stored = window.localStorage.getItem("kira-akis-density") === "comfy" ? "comfy" : "compact";
-    } catch {
-      stored = "compact";
-    }
-    setDensity(stored);
-  }, []);
-  useEffect(() => {
-    document.documentElement.dataset.density = density;
-  }, [density]);
-  const toggleDensity = useCallback(() => {
-    setDensity((current) => {
-      const next = current === "compact" ? "comfy" : "compact";
-      try {
-        window.localStorage.setItem("kira-akis-density", next);
-      } catch {
-        /* depolama kapalı: yalnız bu oturum */
-      }
-      return next;
-    });
-  }, []);
+  // Görünüm hep kompakt (sık satırlar); <html data-density="compact"> layout'ta sabit.
   const [installPrompt, setInstallPrompt] = useState(null);
   const [running, setRunning] = useState("");
   const [savingSettings, setSavingSettings] = useState(false);
@@ -2679,16 +2652,6 @@ export default function Page() {
                 onTheme={toggleTheme}
               />
               <button
-                className={"icon-btn topbar-density" + (density === "compact" ? " is-active" : "")}
-                type="button"
-                onClick={toggleDensity}
-                aria-pressed={density === "compact"}
-                aria-label={density === "compact" ? "Rahat görünüme geç" : "Kompakt görünüme geç"}
-                title={density === "compact" ? "Görünüm: Kompakt (Rahat'a geç)" : "Görünüm: Rahat (Kompakt'a geç)"}
-              >
-                {density === "compact" ? <ArrowsOutLineVertical weight="bold" /> : <ArrowsInLineVertical weight="bold" />}
-              </button>
-              <button
                 className="icon-btn topbar-theme"
                 type="button"
                 onClick={toggleTheme}
@@ -2988,8 +2951,6 @@ export default function Page() {
               running={running}
               onSave={saveSettings}
               onRun={runAction}
-              density={density}
-              onDensity={toggleDensity}
             />
           ) : null}
 
