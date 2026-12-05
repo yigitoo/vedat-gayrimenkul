@@ -3479,7 +3479,8 @@ kbd {
 }
 .palette-search input::-webkit-search-cancel-button { display: none; }
 .palette-close { display: none; }
-.palette:focus { outline: none; }
+/* Menü dokunuşla açılınca çerçeve çıkmasın; klavyeyle gelince genel :focus-visible halkası kalır. */
+.palette:focus:not(:focus-visible) { outline: none; }
 .palette-body {
   overflow-y: auto;
   overscroll-behavior: contain;
