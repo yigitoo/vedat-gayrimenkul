@@ -2272,6 +2272,37 @@ export default function Page() {
     }
   }
 
+  /* Eski yıllık görünümden kalan kaymış aidat işaretleri: önce liste
+     gösterilir, onaylanınca sözleşme başlangıcından itibaren yerleşir. */
+  async function alignDueMarks() {
+    const rows = (dues?.rows || []).filter((row) => row.alignMoves && row.alignMoves.length);
+    if (!rows.length) return;
+    const lines = rows.map(
+      (row) => row.label + (row.tenantName ? " (" + row.tenantName + ")" : "") + ": " +
+        row.alignMoves.map((move) => move.from.label + " → " + move.to.label).join(", ")
+    );
+    const total = rows.reduce((sum, row) => sum + row.alignMoves.length, 0);
+    const ok = await askConfirm({
+      eyebrow: "Aidat",
+      title: total + " işaret sözleşme takvimine taşınsın mı?",
+      message: lines.join("\n") + "\n\nTutarlar ve ödendi bilgisi aynen kalır; yalnız ay değişir.",
+      confirmLabel: "Hizala",
+    });
+    if (!ok) return;
+    try {
+      const result = await apiRequest(
+        "/api/dues",
+        { method: "POST", body: JSON.stringify({ action: "align", dueIds: rows.map((row) => row.dueId) }) },
+        token
+      );
+      setFlash({ tone: "ok", message: result.moved + " aidat işareti sözleşme takvimine taşındı." });
+      setDuesStamp((value) => value + 1);
+      await reload();
+    } catch (error) {
+      setFlash({ tone: "bad", message: error.message });
+    }
+  }
+
   async function toggleDueActive(row) {
     try {
       await apiRequest("/api/recurrences?id=" + row.dueId, { method: "PATCH" }, token);
@@ -2832,6 +2863,7 @@ export default function Page() {
               onToggle={toggleDueCell}
               onCreate={() => setModal({ type: "due" })}
               onReprice={() => setModal({ type: "duesPrice" })}
+              onAlign={alignDueMarks}
               onEdit={(row) => setModal({ type: "due", item: row })}
               onToggleActive={toggleDueActive}
               onDelete={deleteDue}

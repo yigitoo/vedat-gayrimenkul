@@ -184,6 +184,40 @@ async function repriceDues({ dueIds, amount }) {
   return { amount: tutar, dueCount: kalemler.modifiedCount || 0, openMonths: aylar.modifiedCount || 0 };
 }
 
+/* Kaymış işaretleri sözleşme takvimine taşı (planAlignment önerisi).
+   Hedef ayda ödenmemiş kayıt varsa o kayıt ödendi olur ve kaymış kayıt
+   silinir; yoksa kaymış kaydın ayı/yılı/tarihi hedefe çekilir. Tutar ve
+   ödeme zamanı korunur. */
+async function alignDues({ dueIds } = {}) {
+  const grid = await loadRentGrid(0);
+  const only = Array.isArray(dueIds) && dueIds.length ? new Set(dueIds.map(String)) : null;
+  let moved = 0;
+  for (const row of grid.rows) {
+    if (only && !only.has(row.dueId)) continue;
+    const due = await findDue(row.dueId);
+    for (const move of row.alignMoves) {
+      const source = await Expense.findOne({ _id: move.expenseId, recurrence: due._id, paid: true });
+      if (!source) continue;
+      const target = await Expense.findOne({ recurrence: due._id, month: move.to.month, year: move.to.year });
+      if (target && target.paid) continue;
+      if (target) {
+        target.amount = source.amount;
+        target.paid = true;
+        target.paidAt = source.paidAt || now().toDate();
+        await target.save();
+        await source.deleteOne();
+      } else {
+        source.month = move.to.month;
+        source.year = move.to.year;
+        source.date = dueDateFor(due, move.to.month, move.to.year);
+        await source.save();
+      }
+      moved += 1;
+    }
+  }
+  return { moved };
+}
+
 async function toggleDue({ dueId, month, year, source = 'web' }) {
   const period = normalizePeriod(month, year);
   const due = await findDue(dueId);
@@ -197,4 +231,4 @@ async function toggleDue({ dueId, month, year, source = 'web' }) {
   return { ...result, action: 'marked' };
 }
 
-module.exports = { CATEGORY, loadPeriod, loadRentGrid, loadYearGrid, markDuePaid, repriceDues, setDueAmount, toggleDue, unmarkDue };
+module.exports = { CATEGORY, alignDues, loadPeriod, loadRentGrid, loadYearGrid, markDuePaid, repriceDues, setDueAmount, toggleDue, unmarkDue };
