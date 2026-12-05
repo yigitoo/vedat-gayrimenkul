@@ -146,6 +146,38 @@ function buildDuesYearGrid({ year, recurrences, expenses, reference = now().toDa
   };
 }
 
+/* Eski takvim yılı görünümünden kalan kaymış işaretler. Kiracıya bağlı
+   kalemde, kira döneminin takvim yıllarında olup
+   - sözleşme başlangıcından önceye düşen, ya da
+   - dönem bittikten sonra aynı takvim yılında kalan
+   ödenmiş aylar "kaymış" sayılır ve dönemin boş kutularına baştan sırayla
+   yerleştirilmek üzere önerilir. Hiçbir şey kendiliğinden taşınmaz; panel
+   önce listeyi gösterir, onaylanınca uygulanır. */
+function planAlignment(item, id, from, months, expenses, monthIndexOfDate) {
+  const tenant = item.tenant && item.tenant._id ? item.tenant : null;
+  if (!tenant) return [];
+  const to = from + 11;
+  const contract = tenant.contractStart ? monthIndexOfDate(tenant.contractStart) : from;
+  const years = new Set([Math.floor(from / 12), Math.floor(to / 12)]);
+  const candidates = expenses
+    .filter((expense) => expense.paid && String(expense.recurrence) === id)
+    .map((expense) => ({ expense, index: expense.year * 12 + (expense.month - 1) }))
+    .filter(({ index }) => (index < from || index > to) && years.has(Math.floor(index / 12)))
+    .filter(({ index }) => index < contract || index > to)
+    .sort((a, b) => a.index - b.index);
+  const slots = months.filter((cell) => !cell.paid && cell.covered);
+  return candidates.slice(0, slots.length).map(({ expense }, i) => {
+    const slot = slots[i];
+    return {
+      expenseId: expense._id.toString(),
+      targetExpenseId: slot.expenseId || '',
+      from: { month: expense.month, year: expense.year, label: MONTH_SHORT[expense.month - 1] + ' ' + expense.year },
+      to: { month: slot.month, year: slot.year, label: MONTH_SHORT[slot.month - 1] + ' ' + slot.year },
+      amount: expense.amount,
+    };
+  });
+}
+
 /* Aidat dönem çizelgesi: kira tablosundaki gibi her kalemin 12 kutusu
    kendi takviminden başlar. Kiracıya bağlı kalem, kiracının güncel kira
    yılını izler (ör. Ara 2025 – Kas 2026); kiracısız kalem başlangıç
@@ -213,8 +245,23 @@ function buildDuesRentGrid({ recurrences, expenses, payments = [], offset = 0, r
       };
     });
 
+    const alignMoves = offset === 0 ? planAlignment(item, id, from, months, expenses, monthIndexOfDate) : [];
+
+    // Bu dönemden önce/sonra işaretlenmiş aylar: dönem kaydığında gözden kaçmasın.
+    let earlierPaid = 0;
+    let laterPaid = 0;
+    for (const expense of expenses) {
+      if (!expense.paid || String(expense.recurrence) !== id) continue;
+      const index = expense.year * 12 + (expense.month - 1);
+      if (index < from) earlierPaid += 1;
+      else if (index > from + 11) laterPaid += 1;
+    }
+
     return {
       ...rowSummary(item, id, months),
+      earlierPaid,
+      laterPaid,
+      alignMoves,
       period: { label: longLabel(from) + ' – ' + longLabel(from + 11), from: longLabel(from), to: longLabel(from + 11) },
     };
   });

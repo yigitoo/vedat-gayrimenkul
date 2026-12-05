@@ -4,7 +4,7 @@ require('dotenv').config();
 const connectDB = require('../db');
 const { requireWebAuth } = require('../utils/webAuth');
 const { now } = require('../utils/format');
-const { loadPeriod, loadRentGrid, loadYearGrid, markDuePaid, setDueAmount, unmarkDue } = require('../services/dues');
+const { alignDues, loadPeriod, loadRentGrid, loadYearGrid, markDuePaid, repriceDues, setDueAmount, unmarkDue } = require('../services/dues');
 const { requireMoney } = require('../utils/money');
 
 function parseYear(value) {
@@ -18,7 +18,7 @@ function parseMonth(value) {
 }
 
 module.exports = async (req, res) => {
-  if (!['GET', 'POST', 'DELETE'].includes(req.method)) {
+  if (!['GET', 'POST', 'PUT', 'DELETE'].includes(req.method)) {
     return res.status(405).json({ error: 'Method not allowed' });
   }
   if (!requireWebAuth(req, res)) return;
@@ -36,6 +36,22 @@ module.exports = async (req, res) => {
         return res.status(200).json(await loadRentGrid(Number.isInteger(offset) && Math.abs(offset) <= 50 ? offset : 0));
       }
       return res.status(200).json(await loadYearGrid(year));
+    }
+
+    // Kaymış işaretleri sözleşme takvimine hizala (önce panel önizler).
+    if (req.method === 'POST' && req.body?.action === 'align') {
+      const dueIds = Array.isArray(req.body?.dueIds) ? req.body.dueIds.map(String).filter((id) => mongoose.isValidObjectId(id)) : [];
+      return res.status(200).json(await alignDues({ dueIds }));
+    }
+
+    // Toplu fiyat değişikliği: seçilen kalemler ve kalan (ödenmemiş) ayları.
+    if (req.method === 'PUT') {
+      const dueIds = Array.isArray(req.body?.dueIds) ? req.body.dueIds.map(String) : [];
+      if (!dueIds.length || !dueIds.every((id) => mongoose.isValidObjectId(id))) {
+        return res.status(400).json({ error: 'Geçersiz aidat kalemi.' });
+      }
+      const amount = requireMoney(req.body?.amount, 'due');
+      return res.status(200).json(await repriceDues({ dueIds, amount }));
     }
 
     const dueId = String(req.query.dueId || req.body?.dueId || '').trim();
@@ -78,7 +94,7 @@ module.exports = async (req, res) => {
     });
   } catch (error) {
     console.error('Dues API error:', error);
-    const status = /Geçersiz|bulunamadı/.test(error.message || '') ? 400 : 500;
+    const status = /Geçersiz|bulunamadı|olmalı/.test(error.message || '') ? 400 : 500;
     return res.status(status).json({ error: error.message || 'Aidat işlemi başarısız.' });
   }
 };

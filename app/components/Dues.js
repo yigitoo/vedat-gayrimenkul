@@ -1,7 +1,9 @@
 "use client";
 
 import {
+  ArrowsClockwise,
   Buildings,
+  CaretRight as Go,
   CaretLeft,
   CaretRight,
   CheckCircle,
@@ -9,6 +11,7 @@ import {
   DownloadSimple,
   PencilSimple,
   Plus,
+  Tag,
   Trash,
 } from "@phosphor-icons/react";
 import RowMenu from "./RowMenu";
@@ -51,6 +54,8 @@ export default function DuesView({
   onOffset,
   onToggle,
   onCreate,
+  onReprice,
+  onAlign,
   onEdit,
   onToggleActive,
   onDelete,
@@ -69,6 +74,7 @@ export default function DuesView({
 
   const totals = grid.totals;
   const offset = grid.offset || 0;
+  const alignCount = grid.rows.reduce((sum, row) => sum + (row.alignMoves ? row.alignMoves.length : 0), 0);
   const periodName = offset === 0 ? "Bu dönem" : offset < 0 ? Math.abs(offset) + " dönem önce" : offset + " dönem sonra";
 
   function exportCsv() {
@@ -107,6 +113,12 @@ export default function DuesView({
               <CaretRight weight="bold" />
             </button>
           </div>
+          {grid.rows.length ? (
+            <button className="btn btn-glass btn-sm" type="button" onClick={onReprice}>
+              <Tag weight="bold" />
+              Tutar değiştir
+            </button>
+          ) : null}
           <button className="btn btn-glass btn-sm" type="button" onClick={exportCsv}>
             <DownloadSimple weight="bold" />
             Dışa aktar
@@ -117,6 +129,17 @@ export default function DuesView({
           </button>
         </div>
       </div>
+
+      {offset === 0 && alignCount ? (
+        <button type="button" className="ov-raise-line glass dues-align" onClick={onAlign}>
+          <ArrowsClockwise weight="bold" />
+          <span>
+            <strong>{alignCount} işaretli ay</strong> eski takvim yılı görünümünden kaymış görünüyor; sözleşme
+            başlangıcından itibaren yerleştirilebilir.
+          </span>
+          <span className="ov-raise-go">Hizala <Go weight="bold" /></span>
+        </button>
+      ) : null}
 
       <div className="pg-legend" role="note">
         <span className="pg-key state-paid"><CheckCircle weight="fill" />Ödendi</span>
@@ -192,6 +215,16 @@ export default function DuesView({
                     { label: "Sil", icon: Trash, tone: "bad", onClick: () => onDelete(row) },
                   ]}
                 />
+
+                {row.earlierPaid || row.laterPaid ? (
+                  <p className="pg-note">
+                    <CheckCircle weight="fill" />
+                    {[
+                      row.earlierPaid ? "Önceki dönemlerde " + row.earlierPaid + " ay işaretli (‹ ile gör)" : null,
+                      row.laterPaid ? "Sonraki dönemlerde " + row.laterPaid + " ay önden işaretli (› ile gör)" : null,
+                    ].filter(Boolean).join(" · ")}
+                  </p>
+                ) : null}
 
                 {row.endDate || cleanNote(row.note) ? (
                   <p className="pg-note">

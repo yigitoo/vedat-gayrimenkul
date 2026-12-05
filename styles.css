@@ -3411,7 +3411,10 @@ kbd {
 .sheet { animation: sheet-in var(--t-enter) var(--ease-out) both; }
 .sheet.glass--panel { background: var(--solid); backdrop-filter: none; -webkit-backdrop-filter: none; }
 .sheet-compact { width: min(440px, 100%); }
-.confirm-copy { margin: calc(var(--a-3) * -1) 0 var(--a-6); color: var(--text-2); font-size: var(--fs-md); line-height: 1.55; }
+.confirm-copy { margin: calc(var(--a-3) * -1) 0 var(--a-6); color: var(--text-2); font-size: var(--fs-md); line-height: 1.55; white-space: pre-line; }
+.dues-align { margin-bottom: var(--a-3); }
+/* Aidat hizalama şeridinde eylem telefonda da görünsün (Özet'teki zam şeridinde gizlenir). */
+.dues-align .ov-raise-go { display: inline-flex; }
 @keyframes sheet-in {
   from { opacity: 0; transform: translateY(14px) scale(0.98); }
   to { opacity: 1; transform: none; }
@@ -4281,6 +4284,11 @@ body, .rail, .topbar, .tile, .panel, .row, .btn, .rail-link, .tab {
 .bulk-sheet { gap: var(--a-4); }
 .bulk-check { display: flex; gap: var(--a-2); align-items: flex-start; font-size: var(--fs-sm); color: var(--text-2); }
 .bulk-check input { width: 18px; height: 18px; margin-top: 2px; flex: none; accent-color: var(--accent); }
+.dues-price-list { border: 0; margin: 0; padding: 0; display: grid; gap: var(--a-2); }
+.dues-price-list legend { padding: 0; margin-bottom: var(--a-2); font-size: var(--fs-sm); font-weight: 600; color: var(--text-2); }
+.dues-price-list .bulk-check { align-items: center; min-height: 44px; }
+.dues-price-list .bulk-check > span:first-of-type { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dues-price-list strong { color: var(--text); }
 .bulk-months { border: 0; margin: 0; padding: 0; display: grid; gap: var(--a-2); }
 .bulk-months legend { padding: 0; margin-bottom: var(--a-2); font-size: var(--fs-sm); font-weight: 600; color: var(--text-2); }
 .bulk-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--a-2); }
