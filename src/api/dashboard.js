@@ -47,43 +47,19 @@ module.exports = async (req, res) => {
       .limit(12)
       .lean();
 
-    /* Önden ödeme (2-3 aylık peşin kira). Kutu hangi aya işaretlendiyse o
-       ayın tahsilatıdır: Aralık'ta Ocak kutusu işaretlenirse Ocak'a geçince
-       o kira Ocak tahsilatında görünür, çubuk ilerler ("önceden alındı").
-       Paranın geldiği ay (Aralık) ise sonraki aylara işaretlenen kısmı da
-       "önden" diye tahsilatına ekler. Ay sınırları Türkiye saatine göre. */
-    const monthStart = new Date(Date.UTC(year, month - 1, 1) - 3 * 3600000);
-    const monthEnd = new Date(Date.UTC(year, month, 1) - 3 * 3600000);
-    const prepaidByTenant = {};
-    for (const payment of payments) {
-      if (payment.date && payment.date < monthStart) {
-        const key = payment.tenant.toString();
-        prepaidByTenant[key] = (prepaidByTenant[key] || 0) + payment.amount;
-      }
-    }
-    const prepaidIn = statuses.reduce(
-      (sum, item) => sum + Math.min(item.expected, prepaidByTenant[item.tenant._id.toString()] || 0),
-      0
-    );
-    const prepaidCount = statuses.filter((item) => prepaidByTenant[item.tenant._id.toString()] > 0).length;
-    const advancePayments = await Payment.find({
-      date: { $gte: monthStart, $lt: monthEnd },
-      $or: [{ year: { $gt: year } }, { year, month: { $gt: month } }],
-    }).lean();
-    const advanceReceived = advancePayments.reduce((sum, payment) => sum + payment.amount, 0);
-    const advanceMonths = new Set(advancePayments.map((p) => p.tenant + ':' + p.year + ':' + p.month)).size;
-
-    // Ayın beklenen kirası kira geçmişinden gelir; ileri tarihli zam bu ayı şişirmez.
-    const ownReceived = payments.reduce((sum, payment) => sum + payment.amount, 0);
+    /* Tahsilat kutu esaslıdır: bir ayın "Tahsil edilen"i ve çubuğu, o aya
+       işaretlenen (yeşil) kutuların toplamıdır. Önden ödemede (Aralık'ta
+       Ocak-Şubat kutuları işaretlenir) para hangi ay gelirse gelsin her kira
+       kendi ayında sayılır: Aralık yalnız Aralık kirasını, Ocak Ocak kirasını
+       gösterir; aynı para iki ayda sayılmaz. Vergi ve raporlarla aynı esas.
+       Ayın beklenen kirası kira geçmişinden gelir; ileri tarihli zam bu ayı şişirmez. */
     const totalExpected = statuses.reduce((sum, item) => sum + item.expected, 0);
-    const totalReceived = ownReceived + advanceReceived;
+    const totalReceived = payments.reduce((sum, payment) => sum + payment.amount, 0);
     const partialReceived = statuses.filter((item) => item.partial).reduce((sum, item) => sum + item.totalPaid, 0);
     const paidCount = statuses.filter((item) => item.paid).length;
     const partialCount = statuses.filter((item) => item.partial).length;
     const overdueCount = statuses.filter((item) => item.status === 'overdue').length;
     const upcomingCount = statuses.filter((item) => item.status === 'upcoming').length;
-    // Çubuk bu ay eline geçen bütün kirayı gösterir: bu ayın kirası
-    // (önceden alınanlar dahil) + bu ay gelip sonraki aylara işaretlenen önden ödemeler.
     const collectionRate = totalExpected
       ? Math.min(Math.round((totalReceived / totalExpected) * 100), 100)
       : statuses.length ? 100 : 0;
@@ -112,11 +88,6 @@ module.exports = async (req, res) => {
         totalExpected,
         totalReceived,
         outstanding: statuses.reduce((sum, item) => sum + item.remaining, 0),
-        ownReceived,
-        advanceReceived,
-        advanceMonths,
-        prepaidIn,
-        prepaidCount,
         partialReceived,
         collectionRate,
         tenantCount: tenants.length,
