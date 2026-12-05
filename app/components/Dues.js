@@ -36,7 +36,7 @@ function cellState(cell) {
 }
 
 function cellTitle(row, cell) {
-  const period = MONTH_LONG[cell.month - 1];
+  const period = MONTH_LONG[cell.month - 1] + (cell.year ? " " + cell.year : "");
   const state = CELL[cellState(cell)].label;
   const tail = cell.paid
     ? "Tutarı düzeltmek için dokunun."
@@ -48,7 +48,7 @@ export default function DuesView({
   grid,
   busy,
   pending,
-  onYear,
+  onOffset,
   onToggle,
   onCreate,
   onEdit,
@@ -61,24 +61,27 @@ export default function DuesView({
         <div className="empty">
           <Buildings weight="duotone" />
           <strong>Aidat tablosu hazırlanıyor</strong>
-          <span>Yılın 12 ayı kalem kalem toplanıyor.</span>
+          <span>Her kalemin 12 ayı kendi döneminden toplanıyor.</span>
         </div>
       </div>
     );
   }
 
   const totals = grid.totals;
+  const offset = grid.offset || 0;
+  const periodName = offset === 0 ? "Bu dönem" : offset < 0 ? Math.abs(offset) + " dönem önce" : offset + " dönem sonra";
 
   function exportCsv() {
     downloadCsv(
-      "vedat-gayrimenkul-" + grid.year + "-aidat.csv",
-      ["Daire", "Aidat kalemi", "İlgili kiracı", "Ayın günü", ...grid.monthLabels, "Beklenen", "Ödenen", "Açık", "Oran"],
+      "vedat-gayrimenkul-aidat-" + (offset === 0 ? "bu-donem" : "donem" + (offset > 0 ? "+" : "") + offset) + ".csv",
+      ["Daire", "Aidat kalemi", "İlgili kiracı", "Ayın günü", "Dönem", ...Array.from({ length: 12 }, (u, i) => (i + 1) + ". ay"), "Beklenen", "Ödenen", "Açık", "Oran"],
       grid.rows.filter((row) => !row.archived).map((row) => [
         row.unit || "—",
         row.title,
         row.tenantName || "Genel",
         row.dayOfMonth,
-        ...row.months.map((cell) => CELL[cellState(cell)].label),
+        row.period ? row.period.label : "",
+        ...row.months.map((cell) => cell.label + ": " + CELL[cellState(cell)].label),
         row.expected,
         row.settled,
         row.outstanding,
@@ -96,11 +99,11 @@ export default function DuesView({
         </p>
         <div className="view-actions">
           <div className="period glass glass--chip">
-            <button type="button" onClick={() => onYear(grid.year - 1)} aria-label="Önceki yıl">
+            <button type="button" onClick={() => onOffset(offset - 1)} aria-label="Önceki dönem">
               <CaretLeft weight="bold" />
             </button>
-            <strong>{grid.year}</strong>
-            <button type="button" onClick={() => onYear(grid.year + 1)} aria-label="Sonraki yıl">
+            <strong>{periodName}</strong>
+            <button type="button" onClick={() => onOffset(offset + 1)} aria-label="Sonraki dönem">
               <CaretRight weight="bold" />
             </button>
           </div>
@@ -125,7 +128,7 @@ export default function DuesView({
       </div>
 
       {grid.rows.length ? (
-        <div className="pg-table glass" role="table" aria-label={grid.year + " aidat tablosu"}>
+        <div className="pg-table glass" role="table" aria-label="Aidat dönem tablosu">
           {grid.rows.map((row) => {
             const covered = row.months.filter((cell) => cell.covered).length;
             const meta = [
@@ -139,24 +142,25 @@ export default function DuesView({
                 <div className="pg-name" role="rowheader">
                   <strong>{row.label}</strong>
                   <span>{meta}</span>
+                  {row.period ? <small>{row.period.label}</small> : null}
                 </div>
 
-                <div className="pg-squares" role="group" aria-label={row.label + " · " + grid.year + " ayları"}>
+                <div className="pg-squares" role="group" aria-label={row.label + " · " + (row.period ? row.period.label : "") + " ayları"}>
                   {row.months.map((cell) => {
                     const state = cellState(cell);
                     const info = CELL[state];
                     const Glyph = info.glyph;
-                    const key = row.dueId + ":" + cell.month;
+                    const key = row.dueId + ":" + cell.year + ":" + cell.month;
                     const isPending = pending === key;
                     const passive = state === "outside";
                     return (
                       <button
-                        key={cell.month}
+                        key={cell.year + "-" + cell.month}
                         type="button"
                         className={
                           "pg-sq state-" + state +
                           (isPending ? " is-pending" : "") +
-                          (grid.currentMonth === cell.month ? " is-now" : "")
+                          (cell.isCurrent ? " is-now" : "")
                         }
                         onClick={() => onToggle(row, cell)}
                         disabled={isPending || passive}
@@ -164,7 +168,7 @@ export default function DuesView({
                         aria-label={cellTitle(row, cell)}
                         title={cellTitle(row, cell)}
                       >
-                        <span className="pg-sq-month">{cell.label}</span>
+                        <span className="pg-sq-month">{(cell.label || "").split(" ")[0]}</span>
                         <span className="pg-sq-amount num">{passive ? "—" : formatMoneyShort(cell.amount)}</span>
                         {Glyph ? <Glyph weight={cell.paid ? "fill" : "bold"} className="pg-sq-glyph" /> : null}
                       </button>
@@ -207,14 +211,14 @@ export default function DuesView({
           <Buildings weight="duotone" />
           <strong>Henüz aidat kalemi yok</strong>
           <span>
-            Daire daire ekleyin: her daire için 12 kutucuk oluşur, işaretledikçe gider
-            ve raporlara işlenir.
+            Daire daire ekleyin: her daire için kiracının kira dönemine göre 12 kutucuk
+            oluşur, işaretledikçe gider ve raporlara işlenir.
           </span>
         </div>
       )}
 
-      <article className="glass strip-panel" aria-label={grid.year + " aidat toplamı"}>
-        <p className="strip-title">{grid.year} aidat toplamı</p>
+      <article className="glass strip-panel" aria-label="Dönem aidat toplamı">
+        <p className="strip-title">{periodName} aidat toplamı</p>
         <div className="strip">
           <div className="strip-item">
             <strong className="num">{formatCurrency(totals.settled)}</strong>
@@ -229,12 +233,12 @@ export default function DuesView({
           <div className="strip-item">
             <strong className="num">{formatCurrency(totals.outstanding)}</strong>
             <span>Açık aidat</span>
-            <small>{totals.dueCount * 12 - totals.paidMonths} işaretlenmemiş ay</small>
+            <small>{Math.max(totals.coveredMonths - totals.paidMonths, 0)} işaretlenmemiş ay</small>
           </div>
           <div className="strip-item">
             <strong className="num">{totals.paidMonths}</strong>
             <span>İşaretli ay</span>
-            <small>{totals.dueCount * 12} kutucuk</small>
+            <small>{totals.coveredMonths} kutucuk</small>
           </div>
         </div>
       </article>

@@ -6,6 +6,72 @@ const { MONTH_SHORT } = require('./reports');
    Böylece aidat ayrı bir defter tutmaz: giderlere, takvime ve raporlara
    kendiliğinden akar. */
 
+const MONTH_LONG = [
+  'Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran',
+  'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık',
+];
+
+// Takvim yılının Ocak'ı (ay sayısı = yıl*12 + ay-1).
+const fromYearStart = (index) => index - (index % 12);
+
+function sortDues(recurrences) {
+  return [...recurrences].sort((a, b) => {
+    const left = (a.unit || '').trim();
+    const right = (b.unit || '').trim();
+    if (left && right && left !== right) return left.localeCompare(right, 'tr', { numeric: true });
+    if (left && !right) return -1;
+    if (!left && right) return 1;
+    return (a.title || '').localeCompare(b.title || '', 'tr');
+  });
+}
+
+function rowSummary(item, id, months) {
+  const expected = months.reduce((sum, cell) => sum + (cell.covered ? cell.amount : 0), 0);
+  const settled = months.reduce((sum, cell) => sum + (cell.paid ? cell.amount : 0), 0);
+  return {
+    dueId: id,
+    title: item.title,
+    unit: item.unit || '',
+    label: item.unit || item.title,
+    amount: item.amount,
+    dayOfMonth: item.dayOfMonth,
+    tenantId: item.tenant?._id?.toString() || item.tenant?.toString() || '',
+    tenantName: item.tenant?.name || '',
+    archived: item.tenant?.isActive === false,
+    note: item.note || '',
+    isActive: item.isActive !== false,
+    startDate: item.startDate ? new Date(item.startDate).toISOString() : null,
+    endDate: item.endDate ? new Date(item.endDate).toISOString() : null,
+    months,
+    paidMonths: months.filter((cell) => cell.paid).length,
+    coveredMonths: months.filter((cell) => cell.covered).length,
+    openMonths: months.filter((cell) => cell.status === 'overdue').length,
+    expected,
+    settled,
+    outstanding: Math.max(expected - settled, 0),
+    rate: expected ? Math.min(Math.round((settled / expected) * 100), 100) : 0,
+  };
+}
+
+function gridTotals(rows) {
+  const totals = rows.reduce(
+    (acc, row) => ({
+      expected: acc.expected + row.expected,
+      settled: acc.settled + row.settled,
+      paidMonths: acc.paidMonths + row.paidMonths,
+      coveredMonths: acc.coveredMonths + row.coveredMonths,
+      openMonths: acc.openMonths + row.openMonths,
+    }),
+    { expected: 0, settled: 0, paidMonths: 0, coveredMonths: 0, openMonths: 0 }
+  );
+  return {
+    ...totals,
+    dueCount: rows.length,
+    outstanding: Math.max(totals.expected - totals.settled, 0),
+    rate: totals.expected ? Math.min(Math.round((totals.settled / totals.expected) * 100), 100) : 0,
+  };
+}
+
 function dueDateFor(item, month, year) {
   const daysInMonth = new Date(year, month, 0).getDate();
   const day = Math.min(Math.max(Number(item.dayOfMonth) || 1, 1), daysInMonth);
@@ -38,14 +104,7 @@ function buildDuesYearGrid({ year, recurrences, expenses, reference = now().toDa
     byCell.set(expense.recurrence.toString() + ':' + expense.month, expense);
   }
 
-  const ordered = [...recurrences].sort((a, b) => {
-    const left = (a.unit || '').trim();
-    const right = (b.unit || '').trim();
-    if (left && right && left !== right) return left.localeCompare(right, 'tr', { numeric: true });
-    if (left && !right) return -1;
-    if (!left && right) return 1;
-    return (a.title || '').localeCompare(b.title || '', 'tr');
-  });
+  const ordered = sortDues(recurrences);
 
   const rows = ordered.map((item) => {
     const id = item._id.toString();
@@ -75,55 +134,92 @@ function buildDuesYearGrid({ year, recurrences, expenses, reference = now().toDa
       };
     });
 
-    const expected = months.reduce((sum, cell) => sum + (cell.covered ? cell.amount : 0), 0);
-    const settled = months.reduce((sum, cell) => sum + (cell.paid ? cell.amount : 0), 0);
-
-    return {
-      dueId: id,
-      title: item.title,
-      unit: item.unit || '',
-      label: item.unit || item.title,
-      amount: item.amount,
-      dayOfMonth: item.dayOfMonth,
-      tenantId: item.tenant?._id?.toString() || item.tenant?.toString() || '',
-      tenantName: item.tenant?.name || '',
-      archived: item.tenant?.isActive === false,
-      note: item.note || '',
-      isActive: item.isActive !== false,
-      startDate: item.startDate ? new Date(item.startDate).toISOString() : null,
-      endDate: item.endDate ? new Date(item.endDate).toISOString() : null,
-      months,
-      paidMonths: months.filter((cell) => cell.paid).length,
-      openMonths: months.filter((cell) => cell.status === 'overdue').length,
-      expected,
-      settled,
-      outstanding: Math.max(expected - settled, 0),
-      rate: expected ? Math.min(Math.round((settled / expected) * 100), 100) : 0,
-    };
+    return rowSummary(item, id, months);
   });
-
-  const totals = rows.reduce(
-    (acc, row) => ({
-      expected: acc.expected + row.expected,
-      settled: acc.settled + row.settled,
-      paidMonths: acc.paidMonths + row.paidMonths,
-      openMonths: acc.openMonths + row.openMonths,
-    }),
-    { expected: 0, settled: 0, paidMonths: 0, openMonths: 0 }
-  );
 
   return {
     year,
     monthLabels: MONTH_SHORT,
     currentMonth: year === currentYear ? today.getMonth() + 1 : null,
     rows,
-    totals: {
-      ...totals,
-      dueCount: rows.length,
-      outstanding: Math.max(totals.expected - totals.settled, 0),
-      rate: totals.expected ? Math.min(Math.round((totals.settled / totals.expected) * 100), 100) : 0,
-    },
+    totals: gridTotals(rows),
   };
+}
+
+/* Aidat dönem çizelgesi: kira tablosundaki gibi her kalemin 12 kutusu
+   kendi takviminden başlar. Kiracıya bağlı kalem, kiracının güncel kira
+   yılını izler (ör. Ara 2025 – Kas 2026); kiracısız kalem başlangıç
+   tarihinin ayından, o da yoksa Ocak'tan sayılır. offset ile önceki ve
+   sonraki dönemlere geçilir. Kutular yıl aşabildiği için her kutu kendi
+   yılını taşır. */
+function buildDuesRentGrid({ recurrences, expenses, payments = [], offset = 0, reference = now().toDate() }) {
+  const { rentPeriods, monthIndexOfDate } = require('./rentPeriods');
+  const today = new Date(reference);
+  today.setHours(0, 0, 0, 0);
+  const todayIndex = monthIndexOfDate(reference);
+  const fromIndex = (index) => ({ year: Math.floor(index / 12), month: (index % 12) + 1 });
+  const shortLabel = (index) => {
+    const { year, month } = fromIndex(index);
+    return MONTH_SHORT[month - 1] + ' ' + String(year).slice(2);
+  };
+  const longLabel = (index) => {
+    const { year, month } = fromIndex(index);
+    return MONTH_LONG[month - 1] + ' ' + year;
+  };
+
+  const byCell = new Map();
+  for (const expense of expenses) {
+    if (!expense.recurrence) continue;
+    byCell.set(expense.recurrence.toString() + ':' + expense.year + ':' + expense.month, expense);
+  }
+
+  function windowStart(item) {
+    const tenant = item.tenant && item.tenant._id ? item.tenant : null;
+    if (tenant && tenant.rentAmount !== undefined) {
+      return rentPeriods(tenant, payments, reference).current.from;
+    }
+    const anchor = item.startDate ? monthIndexOfDate(item.startDate) : fromYearStart(todayIndex);
+    return anchor + 12 * Math.floor((todayIndex - anchor) / 12);
+  }
+
+  const rows = sortDues(recurrences).map((item) => {
+    const id = item._id.toString();
+    const from = windowStart(item) + 12 * offset;
+
+    const months = Array.from({ length: 12 }, (unused, index) => {
+      const monthIndex = from + index;
+      const { year, month } = fromIndex(monthIndex);
+      const covered = coversPeriod(item, month, year);
+      const expense = byCell.get(id + ':' + year + ':' + month) || null;
+      const dueDate = dueDateFor(item, month, year);
+      const dueDay = new Date(dueDate);
+      dueDay.setHours(0, 0, 0, 0);
+      const daysUntilDue = Math.round((dueDay - today) / 86400000);
+      const paid = Boolean(expense?.paid);
+      return {
+        month,
+        year,
+        label: shortLabel(monthIndex),
+        isCurrent: monthIndex === todayIndex,
+        covered,
+        recorded: Boolean(expense),
+        paid,
+        amount: expense ? expense.amount : item.amount,
+        expenseId: expense ? expense._id.toString() : '',
+        dueDate: dueDate.toISOString(),
+        daysUntilDue,
+        daysOverdue: -daysUntilDue,
+        status: cellStatus({ covered, paid, recorded: Boolean(expense), daysUntilDue }),
+      };
+    });
+
+    return {
+      ...rowSummary(item, id, months),
+      period: { label: longLabel(from) + ' – ' + longLabel(from + 11), from: longLabel(from), to: longLabel(from + 11) },
+    };
+  });
+
+  return { mode: 'rent', offset, rows, totals: gridTotals(rows) };
 }
 
 /* Tek dönemin aidat özeti: aylık rapor ve panel için. */
@@ -170,6 +266,7 @@ function withoutArchivedTenants(recurrences = []) {
 
 module.exports = {
   buildDuesPeriod,
+  buildDuesRentGrid,
   buildDuesYearGrid,
   coversPeriod,
   dueDateFor,

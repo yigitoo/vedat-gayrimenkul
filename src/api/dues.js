@@ -4,7 +4,7 @@ require('dotenv').config();
 const connectDB = require('../db');
 const { requireWebAuth } = require('../utils/webAuth');
 const { now } = require('../utils/format');
-const { loadPeriod, loadYearGrid, markDuePaid, setDueAmount, unmarkDue } = require('../services/dues');
+const { loadPeriod, loadRentGrid, loadYearGrid, markDuePaid, setDueAmount, unmarkDue } = require('../services/dues');
 const { requireMoney } = require('../utils/money');
 
 function parseYear(value) {
@@ -30,6 +30,10 @@ module.exports = async (req, res) => {
       const year = parseYear(req.query.year);
       if (String(req.query.scope || '') === 'period') {
         return res.status(200).json(await loadPeriod(parseMonth(req.query.month), year));
+      }
+      if (String(req.query.scope || '') === 'rent') {
+        const offset = Number(req.query.offset);
+        return res.status(200).json(await loadRentGrid(Number.isInteger(offset) && Math.abs(offset) <= 50 ? offset : 0));
       }
       return res.status(200).json(await loadYearGrid(year));
     }
