@@ -201,6 +201,16 @@ export default function DuesView({
                   ]}
                 />
 
+                {row.earlierPaid || row.laterPaid ? (
+                  <p className="pg-note">
+                    <CheckCircle weight="fill" />
+                    {[
+                      row.earlierPaid ? "Önceki dönemlerde " + row.earlierPaid + " ay işaretli (‹ ile gör)" : null,
+                      row.laterPaid ? "Sonraki dönemlerde " + row.laterPaid + " ay önden işaretli (› ile gör)" : null,
+                    ].filter(Boolean).join(" · ")}
+                  </p>
+                ) : null}
+
                 {row.endDate || cleanNote(row.note) ? (
                   <p className="pg-note">
                     <Clock weight="fill" />

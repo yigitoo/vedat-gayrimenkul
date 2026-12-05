@@ -213,8 +213,20 @@ function buildDuesRentGrid({ recurrences, expenses, payments = [], offset = 0, r
       };
     });
 
+    // Bu dönemden önce/sonra işaretlenmiş aylar: dönem kaydığında gözden kaçmasın.
+    let earlierPaid = 0;
+    let laterPaid = 0;
+    for (const expense of expenses) {
+      if (!expense.paid || String(expense.recurrence) !== id) continue;
+      const index = expense.year * 12 + (expense.month - 1);
+      if (index < from) earlierPaid += 1;
+      else if (index > from + 11) laterPaid += 1;
+    }
+
     return {
       ...rowSummary(item, id, months),
+      earlierPaid,
+      laterPaid,
       period: { label: longLabel(from) + ' – ' + longLabel(from + 11), from: longLabel(from), to: longLabel(from + 11) },
     };
   });
