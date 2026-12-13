@@ -19,7 +19,8 @@ function sameMonth(date, month, year) {
 function calendarData(month, year, statuses) {
   const events = {};
   for (const item of statuses) {
-    const value = item.paid ? item.lastDate : item.dueDate;
+    // Başka ayda ödenen (önden/geç) kira bu ayın ödeme gününde görünür.
+    const value = item.paid && item.lastDate && sameMonth(item.lastDate, month, year) ? item.lastDate : item.dueDate;
     if (!value || !sameMonth(value, month, year)) continue;
     const day = dayjs(value).date();
     if (!events[day]) events[day] = [];

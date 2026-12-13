@@ -41,16 +41,23 @@ function dayOf(value) {
 function buildEvents({ month, year, statuses, expenses, planned }) {
   const events = [];
 
+  const inMonth = (date) => date && date.getMonth() + 1 === month && date.getFullYear() === year;
   for (const item of statuses) {
-    const source = item.paid ? item.lastDate : item.dueDate;
-    const date = dayOf(source);
-    if (!date || date.getMonth() + 1 !== month || date.getFullYear() !== year) continue;
+    /* Ödenen kira, para bu ay geldiyse geldiği gün görünür. Başka ayda
+       ödendiyse (önden ya da geç) bu ayın ödeme gününde yeşil görünür;
+       yoksa önden ödenen ay takvimde hiç çıkmıyordu. */
+    const paidOn = item.paid ? dayOf(item.lastDate) : null;
+    const date = inMonth(paidOn) ? paidOn : dayOf(item.dueDate);
+    if (!inMonth(date)) continue;
     const view = statusView(item);
+    const elsewhere = item.paid && paidOn && date !== paidOn;
     events.push({
       kind: "rent",
       day: date.getDate(),
       tone: view.tone,
-      label: view.label,
+      label: elsewhere
+        ? (paidOn < date ? "Önden ödendi" : "Ödendi") + " · " + formatDate(paidOn)
+        : view.label,
       title: item.tenant.name,
       amount: item.paid ? item.totalPaid : item.remaining,
       tenantId: item.tenant.id,
