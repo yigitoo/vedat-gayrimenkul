@@ -106,6 +106,11 @@ function buildCalendar(month, year, statuses) {
       mark(dayjs(item.lastDate).date(), 'paid');
       continue;
     }
+    // Başka ayda ödenen (önden/geç) kira bu ayın ödeme gününde yeşil görünür.
+    if (item.paid && item.dueDate && sameMonth(item.dueDate, month, year)) {
+      mark(dayjs(item.dueDate).date(), 'paid');
+      continue;
+    }
     if (!item.paid && sameMonth(item.dueDate, month, year)) {
       const day = dayjs(item.dueDate).date();
       if (item.daysUntilDue < 0) mark(day, 'overdue');
