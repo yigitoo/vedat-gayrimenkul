@@ -52,20 +52,8 @@ import {
 } from "@phosphor-icons/react";
 
 import CalendarBoard from "./components/Calendar";
-import BusBoard from "./components/BusBoard";
-import { BusDaySheet, BusSheet } from "./components/BusSheets";
-import DuesView from "./components/Dues";
-import DuesPriceSheet from "./components/DuesPriceSheet";
-import MonthSheet from "./components/MonthSheet";
-import LedgerView from "./components/Ledger";
-import TodosView from "./components/Todos";
-import DepositsView from "./components/Deposits";
 import PaymentGrid from "./components/PaymentGrid";
 import TodayDue from "./components/TodayDue";
-import BulkFixSheet from "./components/BulkFix";
-import RentArchive from "./components/RentArchive";
-import ReportsView from "./components/Reports";
-import SettingsView from "./components/Settings";
 import {
   DeferSheet,
   ExpenseSheet,
@@ -102,8 +90,51 @@ import {
   writeTheme,
 } from "./lib/client";
 import { ConfirmHost, Toast, askConfirm } from "./components/Feedback";
-import CommandPalette from "./components/CommandPalette";
 import { RaiseSheet, RaiseSuggestions } from "./components/Raises";
+import dynamic from "next/dynamic";
+
+/* Her açılışta gerekmeyen ekran ve pencereler ayrı parça olarak yüklenir:
+   ilk açılışta indirilen ve çözümlenen JavaScript azalır (telefonda belirgin).
+   Girişten sonra boşta hepsi önceden indirilir (preloadViews), geçişte bekleme olmaz. */
+const LAZY = {
+  bus: () => import("./components/BusBoard"),
+  busSheets: () => import("./components/BusSheets"),
+  dues: () => import("./components/Dues"),
+  duesPrice: () => import("./components/DuesPriceSheet"),
+  month: () => import("./components/MonthSheet"),
+  ledger: () => import("./components/Ledger"),
+  todos: () => import("./components/Todos"),
+  deposits: () => import("./components/Deposits"),
+  bulkFix: () => import("./components/BulkFix"),
+  archive: () => import("./components/RentArchive"),
+  reports: () => import("./components/Reports"),
+  settings: () => import("./components/Settings"),
+  palette: () => import("./components/CommandPalette"),
+};
+const lazyView = (load, pick = (m) => m.default) =>
+  dynamic(() => load().then(pick), { loading: () => <div className="view" aria-busy="true" /> });
+const lazySheet = (load, pick = (m) => m.default) => dynamic(() => load().then(pick), { loading: () => null });
+const BusBoard = lazyView(LAZY.bus);
+const BusSheet = lazySheet(LAZY.busSheets, (m) => m.BusSheet);
+const BusDaySheet = lazySheet(LAZY.busSheets, (m) => m.BusDaySheet);
+const DuesView = lazyView(LAZY.dues);
+const DuesPriceSheet = lazySheet(LAZY.duesPrice);
+const MonthSheet = lazySheet(LAZY.month);
+const LedgerView = lazyView(LAZY.ledger);
+const TodosView = lazyView(LAZY.todos);
+const DepositsView = lazyView(LAZY.deposits);
+const BulkFixSheet = lazySheet(LAZY.bulkFix);
+const RentArchive = lazyView(LAZY.archive);
+const ReportsView = lazyView(LAZY.reports);
+const SettingsView = lazyView(LAZY.settings);
+const CommandPalette = lazySheet(LAZY.palette);
+
+function preloadViews() {
+  const run = () => Object.values(LAZY).forEach((load) => load().catch(() => {}));
+  if (typeof window === "undefined") return;
+  if ("requestIdleCallback" in window) window.requestIdleCallback(run, { timeout: 4000 });
+  else window.setTimeout(run, 1500);
+}
 
 const BRAND = "Vedat Gayrimenkul";
 
@@ -195,7 +226,7 @@ function AuthGate({ onSubmit, onVerify, onReset, challenge, error, busy }) {
 
         <h1 id="auth-title">Kiranın akışı belli olsun.</h1>
         <p className="auth-copy">
-          Kiracı, ödeme, gider ve bildirimleri tek merkezden takip edin. Telegram botu da
+          Kiracı, ödeme, gider ve bildirimleri tek merkezden takip et. Telegram botu da
           aynı veriye bakar.
         </p>
 
@@ -1078,8 +1109,8 @@ function PaymentsView({ data, busy, filter, onFilter, onPay, onDefer, onExport, 
             title={needle ? "“" + query.trim() + "” ile eşleşen kiracı yok" : "Bu filtrede kayıt yok"}
             hint={
               needle
-                ? "Adın yazılışını değiştirin ya da aramayı temizleyin."
-                : "Başka bir durum seçin ya da yeni bir ödeme kaydedin."
+                ? "Adın yazılışını değiştir ya da aramayı temizle."
+                : "Başka bir durum seç ya da yeni bir ödeme kaydet."
             }
           />
         )}
@@ -1316,8 +1347,8 @@ function TenantsView({
             title={needle ? "Eşleşen kiracı yok" : "Henüz kiracı yok"}
             hint={
               needle
-                ? "Aramayı temizleyin ya da başka bir ad deneyin."
-                : "İlk kaydı ekleyin; takvim, rapor ve bildirimler kendiliğinden çalışır."
+                ? "Aramayı temizle ya da başka bir ad dene."
+                : "İlk kaydı ekle; takvim, rapor ve bildirimler kendiliğinden çalışır."
             }
           />
         )}
@@ -1621,7 +1652,7 @@ export default function Page() {
       })
       .catch((error) => {
         if (cancelled) return;
-        if (error.status === 401) signOut("Oturum süresi doldu, tekrar giriş yapın.");
+        if (error.status === 401) signOut("Oturum süresi doldu, tekrar giriş yap.");
         else {
           setBootError(error.message || "Sunucuya ulaşılamadı.");
           setFlash({ tone: "bad", message: error.message });
@@ -1634,6 +1665,11 @@ export default function Page() {
       cancelled = true;
     };
   }, [token, period.month, period.year, bootStamp, fetchDashboard, signOut]);
+
+  // Giriş yapıldıktan sonra ayrı parçalı ekranları boşta önceden indir.
+  useEffect(() => {
+    if (token) preloadViews();
+  }, [token]);
 
   // Zam önerileri: kira yılı dolan kiracılar için TÜFE'ye göre öneri.
   useEffect(() => {
@@ -1663,7 +1699,7 @@ export default function Page() {
       })
       .catch((error) => {
         if (cancelled) return;
-        if (error.status === 401) signOut("Oturum süresi doldu, tekrar giriş yapın.");
+        if (error.status === 401) signOut("Oturum süresi doldu, tekrar giriş yap.");
         else setFlash({ tone: "bad", message: error.message });
       })
       .finally(() => {
@@ -1685,7 +1721,7 @@ export default function Page() {
       })
       .catch((error) => {
         if (cancelled) return;
-        if (error.status === 401) signOut("Oturum süresi doldu, tekrar giriş yapın.");
+        if (error.status === 401) signOut("Oturum süresi doldu, tekrar giriş yap.");
         else setFlash({ tone: "bad", message: error.message });
       })
       .finally(() => {
@@ -1713,7 +1749,7 @@ export default function Page() {
       })
       .catch((error) => {
         if (cancelled) return;
-        if (error.status === 401) signOut("Oturum süresi doldu, tekrar giriş yapın.");
+        if (error.status === 401) signOut("Oturum süresi doldu, tekrar giriş yap.");
         else setFlash({ tone: "bad", message: error.message });
       })
       .finally(() => {
@@ -1790,7 +1826,7 @@ export default function Page() {
       })
       .catch((error) => {
         if (cancelled) return;
-        if (error.status === 401) signOut("Oturum süresi doldu, tekrar giriş yapın.");
+        if (error.status === 401) signOut("Oturum süresi doldu, tekrar giriş yap.");
         else setFlash({ tone: "bad", message: error.message });
       })
       .finally(() => {
@@ -1816,7 +1852,7 @@ export default function Page() {
       })
       .catch((error) => {
         if (cancelled) return;
-        if (error.status === 401) signOut("Oturum süresi doldu, tekrar giriş yapın.");
+        if (error.status === 401) signOut("Oturum süresi doldu, tekrar giriş yap.");
         else setFlash({ tone: "bad", message: error.message });
       })
       .finally(() => {
@@ -1898,7 +1934,7 @@ export default function Page() {
 
   async function authenticate(password) {
     if (!password) {
-      setAuthError("Şifreyi yazın.");
+      setAuthError("Şifreyi yaz.");
       return;
     }
     setAuthBusy(true);
@@ -1919,7 +1955,7 @@ export default function Page() {
   async function verifyCode(code) {
     if (!authChallenge) return;
     if (!/^\d{6}$/.test(code)) {
-      setAuthError("6 haneli kodu yazın.");
+      setAuthError("6 haneli kodu yaz.");
       return;
     }
     setAuthBusy(true);
@@ -1948,7 +1984,7 @@ export default function Page() {
     try {
       setData(await fetchDashboard(period, token));
     } catch (error) {
-      if (error.status === 401) signOut("Oturum süresi doldu, tekrar giriş yapın.");
+      if (error.status === 401) signOut("Oturum süresi doldu, tekrar giriş yap.");
       else setFlash({ tone: "bad", message: error.message });
     } finally {
       setLoading(false);
@@ -2312,7 +2348,7 @@ export default function Page() {
     if (!busData) return;
     if (!busData.buses.length) {
       setModal({ type: "bus" });
-      setFlash({ tone: "bad", message: "Önce bir araç ekleyin; kâğıttaki numara yeterli." });
+      setFlash({ tone: "bad", message: "Önce bir araç ekle; kâğıttaki numara yeterli." });
       return;
     }
     const gun = busData.days.find((item) => item.day === day) || null;
@@ -2339,7 +2375,7 @@ export default function Page() {
       );
       setFlash({ tone: "ok", message: monthLabel + " " + (pdf ? "PDF" : "Excel") + " indirildi." });
     } catch (error) {
-      if (error.status === 401) signOut("Oturum süresi doldu, tekrar giriş yapın.");
+      if (error.status === 401) signOut("Oturum süresi doldu, tekrar giriş yap.");
       else setFlash({ tone: "bad", message: error.message });
     } finally {
       setPaymentExportBusy("");
@@ -2360,7 +2396,7 @@ export default function Page() {
       );
       setFlash({ tone: "ok", message: year + " " + (pdf ? "PDF" : "Excel") + " indirildi." });
     } catch (error) {
-      if (error.status === 401) signOut("Oturum süresi doldu, tekrar giriş yapın.");
+      if (error.status === 401) signOut("Oturum süresi doldu, tekrar giriş yap.");
       else setFlash({ tone: "bad", message: error.message });
     } finally {
       setPaymentExportBusy("");
@@ -2884,7 +2920,7 @@ export default function Page() {
           ) : null}
 
           {view === "reports" ? (
-            <FullReportCard token={token} onFlash={notify} onAuthError={() => signOut("Oturum süresi doldu, tekrar giriş yapın.")} />
+            <FullReportCard token={token} onFlash={notify} onAuthError={() => signOut("Oturum süresi doldu, tekrar giriş yap.")} />
           ) : null}
 
           {view === "reports" ? (
@@ -3307,7 +3343,7 @@ function screenId(value) {
 
 function reasonText(result) {
   const reason = result.reason || result.email?.reason;
-  if (reason === "auth_failed") return " Gmail giriş bilgilerini kabul etmedi; Vercel'de EMAIL_PASS'ı yeni bir uygulama şifresiyle güncelleyin.";
+  if (reason === "auth_failed") return " Gmail giriş bilgilerini kabul etmedi; Vercel'de EMAIL_PASS'ı yeni bir uygulama şifresiyle güncelle.";
   if (result.reason === "no_recipients") return " Hedef tanımlı değil.";
   if (result.reason === "not_configured") return " Kanal yapılandırılmamış.";
   if (result.reason === "nothing_due") return " Gönderilecek bir şey yok.";

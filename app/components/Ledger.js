@@ -431,7 +431,7 @@ export default function LedgerView({ token, onFlash }) {
                   <div className="empty">
                     <Notebook weight="duotone" />
                     <strong>Bu ay not yok</strong>
-                    <span>Soldan harcadığınızı yazın; burada ay ay listelenir.</span>
+                    <span>Soldan harcadığını yaz; burada ay ay listelenir.</span>
                   </div>
                 )}
               </div>

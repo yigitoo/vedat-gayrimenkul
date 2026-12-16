@@ -215,7 +215,7 @@ export default function BusBoard({
                   gun.day + " " + data.label + " · " +
                   (dolu
                     ? formatCurrency(gun.totals.gross) + " hasılat, " + formatCurrency(gun.totals.net) + " kalan"
-                    : "kayıt yok, eklemek için dokunun")
+                    : "kayıt yok, eklemek için dokun")
                 }
                 title={
                   dolu
@@ -306,8 +306,8 @@ export default function BusBoard({
           <strong>Bu ay henüz kayıt yok</strong>
           <span>
             {data.buses.length
-              ? "Bir güne dokunup Toplam, Mazot, Yövmiye ve Denekçi kalemlerini girin."
-              : "Önce bir araç ekleyin; kâğıttaki “No” numarası yeterli."}
+              ? "Bir güne dokunup Toplam, Mazot, Yövmiye ve Denekçi kalemlerini gir."
+              : "Önce bir araç ekle; kâğıttaki “No” numarası yeterli."}
           </span>
         </div>
       )}

@@ -40,8 +40,8 @@ function cellTitle(row, cell) {
   const period = MONTH_LONG[cell.month - 1] + (cell.year ? " " + cell.year : "");
   const state = CELL[cellState(cell)].label;
   const tail = cell.paid
-    ? "Tutarı düzeltmek için dokunun."
-    : cell.covered ? "Ödendi olarak işaretlemek için dokunun." : "Bu ay aidat dönemi dışında.";
+    ? "Tutarı düzeltmek için dokun."
+    : cell.covered ? "Ödendi olarak işaretlemek için dokun." : "Bu ay aidat dönemi dışında.";
   return `${row.label} · ${period} · ${state} · ${formatCurrency(cell.amount)}. ${tail}`;
 }
 
@@ -231,7 +231,7 @@ export default function DuesView({
           <Buildings weight="duotone" />
           <strong>Henüz aidat kalemi yok</strong>
           <span>
-            Daire daire ekleyin: her daire için kiracının kira dönemine göre 12 kutucuk
+            Daire daire ekle: her daire için kiracının kira dönemine göre 12 kutucuk
             oluşur, işaretledikçe gider ve raporlara işlenir.
           </span>
         </div>

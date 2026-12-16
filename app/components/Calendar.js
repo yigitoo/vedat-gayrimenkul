@@ -338,7 +338,7 @@ export default function CalendarBoard({
           <div className="empty">
             <CalendarBlank weight="duotone" />
             <strong>Bu güne kayıt yok</strong>
-            <span>Aşağıdan bir kayıt ekleyebilirsiniz.</span>
+            <span>Aşağıdan bir kayıt ekleyebilirsin.</span>
           </div>
         )}
 

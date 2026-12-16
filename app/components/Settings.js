@@ -231,7 +231,7 @@ export default function SettingsView({ data, busy, saving, running, onSave, onRu
           icon={Envelope}
           caption="Rapor kanalı"
           title="E-posta alıcıları"
-          hint="Birden fazla adres ekleyebilirsiniz"
+          hint="Birden fazla adres ekleyebilirsin"
           placeholder="ornek@posta.com"
           envName="EMAIL_TO"
           values={emails}
