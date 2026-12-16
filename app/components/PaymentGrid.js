@@ -49,7 +49,7 @@ function cellTitle(row, cell) {
   const money = cell.status === "paid" || cell.status === "partial"
     ? formatCurrency(cell.paid) + " tahsil edildi"
     : formatCurrency(cell.expected) + " bekleniyor";
-  const tail = cell.paid > 0 ? "Tutarı düzeltmek için dokunun." : "Ödendi olarak işaretlemek için dokunun.";
+  const tail = cell.paid > 0 ? "Tutarı düzeltmek için dokun." : "Ödendi olarak işaretlemek için dokun.";
   return `${row.name} · ${period} · ${state} · ${money}. ${tail}`;
 }
 
@@ -284,13 +284,13 @@ export default function PaymentGrid({
         <div className="empty">
           <MagnifyingGlass weight="duotone" />
           <strong>“{query.trim()}” ile eşleşen kiracı yok</strong>
-          <span>Adın yazılışını değiştirin ya da aramayı temizleyin.</span>
+          <span>Adın yazılışını değiştir ya da aramayı temizle.</span>
         </div>
       ) : (
         <div className="empty">
           <Plus weight="duotone" />
           <strong>Henüz kiracı yok</strong>
-          <span>İlk kiracıyı ekleyin; 12 aylık kutucuklar kendiliğinden oluşur.</span>
+          <span>İlk kiracıyı ekle; 12 aylık kutucuklar kendiliğinden oluşur.</span>
         </div>
       )}
 

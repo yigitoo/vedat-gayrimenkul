@@ -211,7 +211,7 @@ export default function CommandPalette({
               <div className="empty">
                 <MagnifyingGlass weight="duotone" />
                 <strong>Sonuç yok</strong>
-                <span>Başka bir kelimeyle deneyin.</span>
+                <span>Başka bir kelimeyle dene.</span>
               </div>
             )
           ) : (

@@ -49,7 +49,7 @@ export function BusDaySheet({ day, buses, busId, entry, month, year, token, onCl
   async function submit(event) {
     event.preventDefault();
     if (!form.busId) {
-      setError("Önce bir araç seçin.");
+      setError("Önce bir araç seç.");
       return;
     }
     setBusy("save");

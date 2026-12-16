@@ -200,7 +200,7 @@ export function RaiseSheet({ suggestion, token, onClose, onDone }) {
       hint: hasCpi ? rateLabel(suggestion) + (suggestion.rateIsProvisional ? " · geçici" : "") : "Ayarlar'dan TÜFE oranını gir",
       disabled: !hasCpi,
     },
-    { key: "manual", label: "Elle yeni fiyat", value: "Kendin yaz", hint: "anlaştığınız tutar" },
+    { key: "manual", label: "Elle yeni fiyat", value: "Kendin yaz", hint: "anlaştığın tutar" },
     { key: "archive", label: "Kiracı çıkıyor", value: "Arşive gönder", hint: "geçmiş korunur" },
   ];
 

@@ -762,7 +762,7 @@ export function TenantDetailSheet({ tenant, token, onClose, onChanged }) {
       {tab === "raise" ? (
         <form className="sheet-form" onSubmit={applyRaise}>
           <p className="setting-lead">
-            Oran girin, tutar hesaplansın; ya da yeni tutarı doğrudan yazın. Eski tutar
+            Oran gir, tutar hesaplansın; ya da yeni tutarı doğrudan yaz. Eski tutar
             kira geçmişinde saklanır, geçmiş dönem raporları bozulmaz.
           </p>
           <div className="form-grid">
@@ -948,8 +948,8 @@ export function RecurrenceSheet({
       <form className="sheet-form" onSubmit={submit}>
         <p className="setting-lead">
           {isDue
-            ? "Ayın belirlediğiniz gününde aidat yükümlülüğü doğar. Aidat sayfasındaki kutucuğa dokunduğunuzda ödendi işaretlenir ve gider kaydı oluşur."
-            : "Ayın belirlediğiniz gününde otomatik gider kaydı oluşur. Takvimde günü gelene kadar planlı olarak görünür."}
+            ? "Ayın belirlediğin gününde aidat yükümlülüğü doğar. Aidat sayfasındaki kutucuğa dokunduğunda ödendi işaretlenir ve gider kaydı oluşur."
+            : "Ayın belirlediğin gününde otomatik gider kaydı oluşur. Takvimde günü gelene kadar planlı olarak görünür."}
         </p>
         <div className="form-grid">
           {lockCategory === "aidat" ? (

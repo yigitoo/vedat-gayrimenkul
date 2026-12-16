@@ -409,7 +409,7 @@ export default function TodosView({ token, onFlash }) {
             <div className="empty">
               <CalendarBlank weight="duotone" />
               <strong>Bu güne not yok</strong>
-              <span>Aşağıdan yapılacak bir iş yazın.</span>
+              <span>Aşağıdan yapılacak bir iş yaz.</span>
             </div>
           )}
 

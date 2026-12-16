@@ -304,7 +304,9 @@ Tüm pencereler `SheetFrame({ eyebrow, title, wide, size, onClose })` ile açıl
 `<Empty icon={...} title="..." hint="..." />` → `.empty`: duotone ikon (26px, soluk), kısa başlık (`--text-2`), bir cümlelik ipucu (en fazla 34ch). Boş durum ne yapılacağını söyler.
 
 ### Dokunma hedefleri
-`@media (pointer: coarse)`: `.btn`, `.btn-sm` ≥ 44px, `.icon-btn` 44×44, `.filter` 40px. Takvimdeki `.cal-add` dokunmatikte (`hover: none`) hep görünür. Hover'a bağlı gizli kontrol yapma.
+`@media (pointer: coarse)`: `.btn`, `.btn-sm` ≥ 44px, `.icon-btn` 44×44, `.filter` 40px. Takvimdeki `.cal-add` dokunmatikte (`hover: none`) hep görünür. Hover'a bağlı gizli kontrol yapma. Küçük görünmesi gereken ikon düğmelerde (`.cal-add` 28px, `.todo-check`, `.lq-cat-chip button`) basılan alan görünmez `::after { inset: -8px }` ile ~44 px'e büyür; satır içi metin düğmelerinde (`.pg-name`, `.countdown-title`, otobüs tablosu satır başlığı) `padding-block: 10px; margin-block: -10px` kullanılır (taşmayı kesen kapsayıcıda `::after` kırpılır). En küçük yazı 9.5px (`.cal-more` 10px, 48px halkadaki birim 9.5px).
+
+**Kod bölme** (`app/page.js` `LAZY`): her açılışta gerekmeyen ekran ve pencereler (Otobüs, Aidat, Gider notları, Yapılacaklar, Depozito, Raporlar, Ayarlar, Kira arşivi, arama paleti, ay/toplu düzelt/otobüs pencereleri) `next/dynamic` ile ayrı parça; girişten sonra `requestIdleCallback` ile önceden indirilir. Yeni büyük ekran eklerken `LAZY`'ye ekle; Özet, Takvim, Ödemeler ana pakette kalır.
 
 ### Satır menüsü ve açılır buton
 `<RowMenu items={[...]} />` satır sonunda ⋯ menüsü verir (silme gibi işler `tone: "bad"`). `buttonLabel` verilirse etiketli açılır buton olur (ör. Takvim "+ Ekle ▾", `align="left"`). Aynı yere dört buton dizmek yerine bunu kullan.

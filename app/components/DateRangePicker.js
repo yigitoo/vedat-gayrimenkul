@@ -333,9 +333,9 @@ export default function DateRangePicker({
                       <span>{draftDays} gün</span>
                     </>
                   ) : draftStart ? (
-                    <span>Bitiş gününü seçin</span>
+                    <span>Bitiş gününü seç</span>
                   ) : (
-                    <span>Başlangıç gününü seçin</span>
+                    <span>Başlangıç gününü seç</span>
                   )}
                 </p>
                 <div className="drp-actions">

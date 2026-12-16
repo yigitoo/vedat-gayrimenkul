@@ -109,7 +109,7 @@ export default function MonthSheet({ kind = "rent", row, cell, year, token, onCl
           autoFocus
           value={tutar}
           onChange={setTutar}
-          hint="Yanlış girdiyseniz doğru tutarı yazın; ayın kaydı bununla değişir."
+          hint="Yanlış girdiysen doğru tutarı yaz; ayın kaydı bununla değişir."
         />
 
         {!aidat && beklenen && Number.isFinite(girilen) && girilen !== beklenen ? (

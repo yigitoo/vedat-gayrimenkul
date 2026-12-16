@@ -727,7 +727,7 @@ function BusMonthBody({ busReport }) {
           <div className="empty">
             <Bus weight="duotone" />
             <strong>Bu ay kayıt yok</strong>
-            <span>Otobüs sayfasından gün gün kalemleri girin.</span>
+            <span>Otobüs sayfasından gün gün kalemleri gir.</span>
           </div>
         )}
       </article>
@@ -824,7 +824,7 @@ function BusPeriodBody({ report }) {
           <div className="empty">
             <Bus weight="duotone" />
             <strong>Bu aralıkta kayıt yok</strong>
-            <span>Başka bir dönem seçin ya da Otobüs sayfasından gün gün kalemleri girin.</span>
+            <span>Başka bir dönem seç ya da Otobüs sayfasından gün gün kalemleri gir.</span>
           </div>
         )}
       </article>
