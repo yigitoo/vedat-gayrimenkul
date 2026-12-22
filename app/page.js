@@ -27,6 +27,7 @@ import {
   PiggyBank,
   MagnifyingGlass,
   Notebook,
+  Vault,
   Moon,
   Palette,
   PaperPlaneTilt,
@@ -103,6 +104,7 @@ const LAZY = {
   duesPrice: () => import("./components/DuesPriceSheet"),
   month: () => import("./components/MonthSheet"),
   ledger: () => import("./components/Ledger"),
+  cashbook: () => import("./components/Cashbook"),
   todos: () => import("./components/Todos"),
   deposits: () => import("./components/Deposits"),
   bulkFix: () => import("./components/BulkFix"),
@@ -121,6 +123,7 @@ const DuesView = lazyView(LAZY.dues);
 const DuesPriceSheet = lazySheet(LAZY.duesPrice);
 const MonthSheet = lazySheet(LAZY.month);
 const LedgerView = lazyView(LAZY.ledger);
+const CashbookView = lazyView(LAZY.cashbook);
 const TodosView = lazyView(LAZY.todos);
 const DepositsView = lazyView(LAZY.deposits);
 const BulkFixSheet = lazySheet(LAZY.bulkFix);
@@ -169,6 +172,7 @@ const VIEWS = [
   { id: "tenants", label: "Kiracılar", icon: UsersThree, lead: "Sözleşmeler, kira tutarları ve zam önerileri.", primary: true, group: "Kira" },
   { id: "deposits", label: "Depozito", icon: PiggyBank, lead: "Kiracı depozitoları: alındı mı, ne kadarı alındı, iade edildi mi.", group: "Kira" },
   { id: "dues", label: "Aidat", icon: Buildings, lead: "Apartman ve site aidatı: hangi ay ödendi.", group: "Kira" },
+  { id: "cashbook", label: "Kasa", icon: Vault, lead: "Ay ay gelir, gider ve kalan.", group: "İşletme" },
   { id: "bus", label: "Otobüs", icon: Bus, lead: "Hat defteri: gün gün hasılat, mazot, yövmiye.", group: "İşletme" },
   { id: "ledger", label: "Gider notları", icon: Notebook, lead: "Her şeyden bağımsız harcamalar: gün gün, ay ay.", group: "İşletme" },
   { id: "todos", label: "Yapılacaklar", icon: ListChecks, lead: "Güne not düş, saatine kadar geri sayım işlesin.", group: "Planlama" },
@@ -201,6 +205,7 @@ const SCREEN_SLUGS = {
   tenants: "kiracilar",
   dues: "aidat",
   deposits: "depozito",
+  cashbook: "kasa",
   bus: "otobus",
   ledger: "gidernotlari",
   todos: "yapilacaklar",
@@ -2895,6 +2900,8 @@ export default function Page() {
 
           {view === "ledger" ? <LedgerView token={token} onFlash={notify} /> : null}
 
+          {view === "cashbook" ? <CashbookView token={token} onFlash={notify} /> : null}
+
           {view === "tenants" ? (
             <TenantsView
               tenants={tenants}
@@ -3329,6 +3336,7 @@ function screenId(value) {
     aidat: "dues",
     depozito: "deposits",
     otobus: "bus",
+    kasa: "cashbook",
     giderler: "ledger",
     yapilacaklar: "todos",
     notlar: "todos",
