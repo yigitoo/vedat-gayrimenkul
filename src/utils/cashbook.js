@@ -3,7 +3,8 @@
    - Kira geliri: paranın geldiği ay (ödeme tarihi). Önden ödenen Ocak kirası
      Aralık'ta geldiyse Aralık kasasına girer.
    - Otobüs geliri: o ayın gün kayıtlarının kalanı (toplam − mazot, yövmiye…).
-   - Gider: Kasa ekranında girilen kayıtlar.
+   - Gider: o ayın gider notları (Gider notları ekranı ya da Kasa satırı) ve
+     varsa eski kasa kayıtları.
    Kalan = gelir − gider; birikim yıl başından o aya kadar kalanların toplamı. */
 
 const round2 = (value) => Math.round((Number(value) || 0) * 100) / 100;

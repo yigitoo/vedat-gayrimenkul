@@ -27,7 +27,7 @@ const WEEKDAYS = ["Paz", "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt"];
 function emptyForm(year, month) {
   const today = new Date();
   const sameMonth = today.getFullYear() === year && today.getMonth() + 1 === month;
-  return { id: "", title: "", amount: "", date: toDateInput(sameMonth ? today : new Date(year, month - 1, 1)), note: "" };
+  return { id: "", source: "ledger", category: "", title: "", amount: "", date: toDateInput(sameMonth ? today : new Date(year, month - 1, 1)), note: "" };
 }
 
 function emptyYear(year) {
@@ -106,6 +106,8 @@ export default function CashbookView({ token, onFlash }) {
   function edit(entry) {
     setForm({
       id: entry.id,
+      source: entry.source || "ledger",
+      category: entry.category || "",
       title: entry.title,
       amount: String(entry.amount),
       date: toDateInput(new Date(entry.year, entry.month - 1, entry.day)),
@@ -119,10 +121,13 @@ export default function CashbookView({ token, onFlash }) {
     event.preventDefault();
     setSaving(true);
     try {
-      const body = JSON.stringify({ title: form.title, amount: form.amount, date: form.date, note: form.note });
-      if (form.id) await apiRequest("/api/cashbook?id=" + form.id, { method: "PATCH", body }, token);
-      else await apiRequest("/api/cashbook", { method: "POST", body }, token);
-      onFlash("ok", form.id ? "Gider güncellendi." : "Gider kasaya işlendi.");
+      // Yeni gider Gider notlarına yazılır; Kasa onu oradan okur. Eski kasa
+      // kayıtları kendi adresinde düzenlenir.
+      const body = JSON.stringify({ title: form.title, amount: form.amount, date: form.date, note: form.note, category: form.category });
+      const base = form.id && form.source === "kasa" ? "/api/cashbook" : "/api/ledger";
+      if (form.id) await apiRequest(base + "?id=" + form.id, { method: "PATCH", body }, token);
+      else await apiRequest("/api/ledger", { method: "POST", body }, token);
+      onFlash("ok", form.id ? "Gider güncellendi." : "Gider eklendi; Gider notlarında da görünür.");
       const [savedYear, savedMonth] = form.date.split("-").map(Number);
       setForm(emptyForm(savedYear, savedMonth));
       setMonth(savedMonth);
@@ -138,14 +143,14 @@ export default function CashbookView({ token, onFlash }) {
   async function remove(entry) {
     const ok = await askConfirm({
       title: entry.title + " silinsin mi?",
-      message: formatCurrency(entry.amount) + " bu ayın kalanına geri eklenir.",
+      message: formatCurrency(entry.amount) + " bu ayın kalanına geri eklenir" + (entry.source === "kasa" ? "." : "; Gider notlarından da silinir."),
       confirmLabel: "Sil",
       tone: "danger",
     });
     if (!ok) return;
     setRemoving(entry.id);
     try {
-      await apiRequest("/api/cashbook?id=" + entry.id, { method: "DELETE" }, token);
+      await apiRequest((entry.source === "kasa" ? "/api/cashbook" : "/api/ledger") + "?id=" + entry.id, { method: "DELETE" }, token);
       onFlash("ok", "Gider silindi.");
       if (form.id === entry.id) setForm(emptyForm(year, month));
       await load();
@@ -218,7 +223,7 @@ export default function CashbookView({ token, onFlash }) {
           value={form.title}
           onChange={(e) => update("title", e.target.value)}
           maxLength={120}
-          placeholder="Gider (ör. tamir, vergi, maaş)"
+          placeholder="Gider (ör. market, tamir, vergi)"
           aria-label="Gider adı"
           autoComplete="off"
           required
@@ -340,7 +345,7 @@ export default function CashbookView({ token, onFlash }) {
               <div className="empty">
                 <Receipt weight="duotone" />
                 <strong>Bu ay gider yok</strong>
-                <span>Gider satırına yaz; tutar bu ayın kalanından düşer.</span>
+                <span>Gider notlarına ya da yukarıdaki satıra yazdığın her gider burada düşer.</span>
               </div>
             )}
           </div>
