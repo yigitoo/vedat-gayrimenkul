@@ -3,6 +3,7 @@ require('dotenv').config();
 
 const connectDB = require('../db');
 const CashEntry = require('../models/cashEntry');
+const LedgerEntry = require('../models/ledgerEntry');
 const Payment = require('../models/payment');
 const Tenant = require('../models/tenant');
 const BusDay = require('../models/busDay');
@@ -11,10 +12,14 @@ const { requireMoney } = require('../utils/money');
 const { buildCashYear } = require('../utils/cashbook');
 
 /* Kasa: GET ?year= ay ay gelir (kira + otobüs), gider ve kalan.
-   POST/PATCH ?id=/DELETE ?id= kasa giderini ekler, değiştirir, siler. */
+   Gider = o ayın gider notları (Gider notları ekranı) + varsa eski kasa
+   kayıtları. Yeni gider Kasa ekranından da /api/ledger'a yazılır; burada
+   POST/PATCH ?id=/DELETE ?id= yalnız eski kasa kayıtları içindir. */
 
-function serializeEntry(entry) {
+function serializeEntry(entry, source = 'kasa') {
   return {
+    source,
+    category: entry.category || '',
     id: entry._id.toString(),
     title: entry.title,
     amount: entry.amount,
@@ -55,18 +60,23 @@ function parseEntryInput(body = {}) {
 async function loadYear(year) {
   const rangeStart = new Date(year, 0, 1);
   const rangeEnd = new Date(year + 1, 0, 1);
-  const [tenants, payments, busDays, entries] = await Promise.all([
+  const [tenants, payments, busDays, cashEntries, ledgerEntries] = await Promise.all([
     Tenant.find({ isActive: true }).select('_id'),
     Payment.find({ date: { $gte: rangeStart, $lt: rangeEnd } }).select('tenant amount date'),
     BusDay.find({ year }).select('month year gross net'),
-    CashEntry.find({ year }).sort({ month: -1, day: -1, createdAt: -1 }),
+    CashEntry.find({ year }),
+    LedgerEntry.find({ year }),
   ]);
+  const entries = [
+    ...ledgerEntries.map((item) => serializeEntry(item, 'ledger')),
+    ...cashEntries.map((item) => serializeEntry(item, 'kasa')),
+  ].sort((a, b) => b.month - a.month || b.day - a.day);
   // Arşivdeki kiracının tahsilatı raporlardaki gibi hiçbir toplama girmez.
   const activeIds = new Set(tenants.map((tenant) => tenant._id.toString()));
   const visible = payments.filter((item) => item.tenant && activeIds.has(item.tenant.toString()));
   return {
     ...buildCashYear({ year, payments: visible, busDays, entries }),
-    entries: entries.map(serializeEntry),
+    entries,
   };
 }
 

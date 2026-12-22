@@ -1,8 +1,7 @@
 const { Schema, model, models } = require('mongoose');
 
-/* Kasa gideri. Kasa ekranında girilir ve yalnız o ayın kalanından düşer:
-   Kalan = (kira tahsilatı + otobüs kalanı) − kasa giderleri.
-   Gider notlarına ve mülk giderlerine karışmaz. Gün/ay/yıl ayrı tutulur,
+/* Eski kasa gideri (PR #32). Yeni gider artık Gider notlarına yazılır ve
+   Kasa onu oradan okur; bu koleksiyondaki kayıtlar da Kasa giderine girer. Gün/ay/yıl ayrı tutulur,
    böylece saat dilimi kayması bir kaydı yan aya atamaz. */
 const cashEntrySchema = new Schema({
   title: { type: String, required: true, trim: true, maxlength: 120 },

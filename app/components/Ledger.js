@@ -40,7 +40,7 @@ function entryDate(entry) {
   return entry.day + " " + MONTHS[entry.month - 1] + " " + entry.year;
 }
 
-/* Gider notları: net gelire, aidata, kiracıya karışmayan serbest defter.
+/* Gider notları: aidata, kiracıya karışmayan serbest defter; Kasa ayın giderini buradan okur.
    Yıl tek seferde çekilir; ay özeti, ay listesi, gün raporu ve aylık tablo
    aynı veriden türetilir. En üstte seçili ayın özeti (nereye gitti, en büyük
    harcamalar) durur; alan seçilmeyen kayıt başlığından tahmin edilir. */

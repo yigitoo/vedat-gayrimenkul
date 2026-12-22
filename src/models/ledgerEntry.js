@@ -1,7 +1,7 @@
 const { Schema, model, models } = require('mongoose');
 
-/* Not defteri gideri. Net gelire, aidata ya da kiracıya karışmaz; yalnız
-   "ne zaman neye ne harcadım" sorusunun cevabı. Gün/ay/yıl ayrı tutulur,
+/* Not defteri gideri. Aidata ya da kiracıya karışmaz; "ne zaman neye ne
+   harcadım" sorusunun cevabı. Kasa ekranı ayın giderini buradan okur. Gün/ay/yıl ayrı tutulur,
    böylece saat dilimi kayması bir kaydı yan güne atamaz. */
 const ledgerEntrySchema = new Schema({
   title: { type: String, required: true, trim: true, maxlength: 120 },
