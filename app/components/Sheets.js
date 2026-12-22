@@ -44,6 +44,9 @@ export function SheetFrame({ eyebrow, title, wide, size, onClose, children }) {
     cardRef.current?.querySelector("input, select, textarea, button")?.focus();
 
     function onKeyDown(event) {
+      // Üst üste iki pencere varsa (ör. liste + silme onayı) yalnız en üstteki dinler.
+      const open = document.querySelectorAll('.sheet[role="dialog"]');
+      if (open.length > 1 && open[open.length - 1] !== cardRef.current) return;
       if (event.key === "Escape") onClose();
       if (event.key !== "Tab" || !cardRef.current) return;
       const focusable = cardRef.current.querySelectorAll(

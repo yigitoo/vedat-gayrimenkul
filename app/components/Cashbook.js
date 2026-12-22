@@ -4,11 +4,9 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ArrowCircleDown,
   ArrowCircleUp,
-  Bus,
   CaretLeft,
   CaretRight,
   DownloadSimple,
-  HouseLine,
   PencilSimple,
   Plus,
   Receipt,
@@ -17,6 +15,7 @@ import {
   X,
 } from "@phosphor-icons/react";
 import { askConfirm } from "./Feedback";
+import { SheetFrame } from "./Sheets";
 import { apiRequest, downloadCsv, formatCurrency, isPrivate, toDateInput } from "../lib/client";
 
 const MONTHS = [
@@ -47,8 +46,8 @@ const signed = (value) => (value < 0 ? "−" + formatCurrency(Math.abs(value)) :
 const balanceTone = (value) => (value < 0 ? "tone-bad" : value > 0 ? "tone-ok" : "");
 
 /* Kasa: ay ay gelir (kira tahsilatı + otobüs kalanı), gider ve kalan.
-   Üstte seçili ayın üç kutusu ve hızlı gider satırı, altında ayın dökümü
-   (gelirler | giderler), en altta geçen aylar kutu kutu (dokununca seçilir). */
+   Üstte seçili ayın üç kutusu ve hızlı gider satırı, altında geçen aylar
+   kutu kutu (dokununca seçilir). Gider kutusu ayın giderlerini pencerede açar. */
 export default function CashbookView({ token, onFlash }) {
   const [year, setYear] = useState(() => new Date().getFullYear());
   const [month, setMonth] = useState(() => new Date().getMonth() + 1);
@@ -57,6 +56,8 @@ export default function CashbookView({ token, onFlash }) {
   const [form, setForm] = useState(() => emptyForm(new Date().getFullYear(), new Date().getMonth() + 1));
   const [saving, setSaving] = useState(false);
   const [removing, setRemoving] = useState("");
+  const [listOpen, setListOpen] = useState(false);
+  const closeList = useCallback(() => setListOpen(false), []);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -188,12 +189,17 @@ export default function CashbookView({ token, onFlash }) {
           <strong className="num">{formatCurrency(current.income)}</strong>
           <small>Kira {formatCurrency(current.rent)} · Otobüs {formatCurrency(current.bus)}</small>
         </article>
-        <article className="kasa-tile glass is-out">
+        <button
+          type="button"
+          className="kasa-tile glass is-out"
+          onClick={() => setListOpen(true)}
+          aria-label={"Gider " + formatCurrency(current.expense) + ", " + current.expenseCount + " kalem. Giderleri gör"}
+        >
           <span className="kasa-tile-icon"><ArrowCircleUp weight="fill" /></span>
           <p>Gider</p>
           <strong className="num">{formatCurrency(current.expense)}</strong>
-          <small>{current.expenseCount ? current.expenseCount + " kalem" : "Bu ay gider yok"}{!hidden && current.income ? " · gelirin %" + spentShare + "'i" : ""}</small>
-        </article>
+          <small>{current.expenseCount ? current.expenseCount + " kalem · gör, düzenle" : "Bu ay gider yok"}</small>
+        </button>
         <article className={"kasa-tile glass is-left" + (current.balance < 0 ? " is-negative" : "")}>
           <span className="kasa-tile-icon"><Vault weight="fill" /></span>
           <p>Kalan</p>
@@ -245,79 +251,6 @@ export default function CashbookView({ token, onFlash }) {
           </button>
         ) : null}
       </form>
-
-      <article className="panel glass kasa-detail">
-        <div className="panel-head">
-          <div>
-            <p className="eyebrow">{MONTHS[month - 1]} {year}</p>
-            <h2>Ayın dökümü</h2>
-          </div>
-          <span className={"pill " + (current.balance < 0 ? "pill-bad" : "pill-ok")}>
-            {current.balance < 0 ? <ArrowCircleUp weight="fill" /> : <Vault weight="fill" />}
-            {current.balance < 0 ? "Eksi" : "Kalan"} {signed(current.balance)}
-          </span>
-        </div>
-        <div className="kasa-detail-grid">
-          <section aria-label="Gelirler">
-            <h3 className="kasa-sub">Gelirler</h3>
-            <div className="feed">
-              <div className="feed-item">
-                <span className="feed-mark tone-ok"><HouseLine weight="fill" /></span>
-                <div className="feed-body">
-                  <strong>Kira tahsilatı</strong>
-                  <span>{current.rentCount ? current.rentCount + " ödeme · bu ay gelen para" : "Bu ay kira gelmedi"}</span>
-                </div>
-                <span className="feed-side num tone-ok">{formatCurrency(current.rent)}</span>
-              </div>
-              <div className="feed-item">
-                <span className="feed-mark tone-ok"><Bus weight="fill" /></span>
-                <div className="feed-body">
-                  <strong>Otobüs kalanı</strong>
-                  <span>{current.busDays ? current.busDays + " gün · masraflar düşülmüş" : "Bu ay otobüs kaydı yok"}</span>
-                </div>
-                <span className="feed-side num tone-ok">{formatCurrency(current.bus)}</span>
-              </div>
-            </div>
-          </section>
-          <section aria-label="Giderler">
-            <h3 className="kasa-sub">Giderler</h3>
-            <div className="feed">
-              {monthEntries.length ? (
-                monthEntries.map((entry) => (
-                  <div className={"feed-item" + (form.id === entry.id ? " is-active" : "")} key={entry.id}>
-                    <span className="feed-mark tone-bad"><Receipt weight="fill" /></span>
-                    <div className="feed-body">
-                      <strong>{entry.title}</strong>
-                      <span>
-                        {entry.day} {MONTHS[entry.month - 1]} · {WEEKDAYS[new Date(entry.year, entry.month - 1, entry.day).getDay()]}
-                        {entry.note ? " · " + entry.note : ""}
-                      </span>
-                    </div>
-                    <span className="feed-side num">−{formatCurrency(entry.amount)}</span>
-                    <button className="icon-btn" type="button" onClick={() => edit(entry)} aria-label={entry.title + " giderini düzenle"}>
-                      <PencilSimple weight="bold" />
-                    </button>
-                    <button
-                      className={"icon-btn is-danger" + (removing === entry.id ? " is-busy" : "")}
-                      type="button"
-                      onClick={() => remove(entry)}
-                      aria-label={entry.title + " giderini sil"}
-                    >
-                      <Trash weight="bold" />
-                    </button>
-                  </div>
-                ))
-              ) : (
-                <div className="empty">
-                  <Receipt weight="duotone" />
-                  <strong>Bu ay gider yok</strong>
-                  <span>Yukarıdaki satıra yaz; tutar bu ayın kalanından düşer.</span>
-                </div>
-              )}
-            </div>
-          </section>
-        </div>
-      </article>
 
       <section className="kasa-months" aria-label={year + " ayları"}>
         <div className="kasa-months-head">
@@ -375,6 +308,44 @@ export default function CashbookView({ token, onFlash }) {
           </div>
         )}
       </section>
+      {listOpen ? (
+        <SheetFrame eyebrow={MONTHS[month - 1] + " " + year} title={"Giderler · " + formatCurrency(current.expense)} onClose={closeList}>
+          <div className="feed">
+            {monthEntries.length ? (
+              monthEntries.map((entry) => (
+                <div className="feed-item" key={entry.id}>
+                  <span className="feed-mark tone-bad"><Receipt weight="fill" /></span>
+                  <div className="feed-body">
+                    <strong>{entry.title}</strong>
+                    <span>
+                      {entry.day} {MONTHS[entry.month - 1]} · {WEEKDAYS[new Date(entry.year, entry.month - 1, entry.day).getDay()]}
+                      {entry.note ? " · " + entry.note : ""}
+                    </span>
+                  </div>
+                  <span className="feed-side num">−{formatCurrency(entry.amount)}</span>
+                  <button className="icon-btn" type="button" onClick={() => { setListOpen(false); edit(entry); }} aria-label={entry.title + " giderini düzenle"}>
+                    <PencilSimple weight="bold" />
+                  </button>
+                  <button
+                    className={"icon-btn is-danger" + (removing === entry.id ? " is-busy" : "")}
+                    type="button"
+                    onClick={() => remove(entry)}
+                    aria-label={entry.title + " giderini sil"}
+                  >
+                    <Trash weight="bold" />
+                  </button>
+                </div>
+              ))
+            ) : (
+              <div className="empty">
+                <Receipt weight="duotone" />
+                <strong>Bu ay gider yok</strong>
+                <span>Gider satırına yaz; tutar bu ayın kalanından düşer.</span>
+              </div>
+            )}
+          </div>
+        </SheetFrame>
+      ) : null}
     </div>
   );
 }
