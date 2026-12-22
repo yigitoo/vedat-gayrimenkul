@@ -5185,11 +5185,15 @@ button.kasa-tile:hover { border-color: var(--accent-line); }
   .kasa-card:hover { transform: none; }
 }
 @media (max-width: 1180px) {
+  /* İki dolu satır: [Gider][Tutar][Tarih] / [Not ——][Gider ekle]; boş hücre kalmaz. */
   .kasa-quick { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); }
-  .kasa-quick .lq-title { grid-column: 1 / -1; }
+  .kasa-quick .lq-title { grid-column: auto; }
   .kasa-quick .lq-note { grid-column: span 2; }
 }
 @media (max-width: 720px) {
+  /* Ay seçici ve Excel aynı satırda; Excel ayrı satır kaplamasın. */
+  .kasa .view-bar { flex-wrap: nowrap; align-items: center; }
+  .kasa .view-bar .view-actions { width: auto; }
   .kasa-hero { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .kasa-tile.is-left { grid-column: 1 / -1; grid-row: 1; }
   .kasa-tile { padding: var(--a-3); }
