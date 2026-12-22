@@ -9,6 +9,7 @@ process.env.TZ = process.env.TIMEZONE || 'Europe/Istanbul';
    bağımlılığı (mongoose, telegraf, nodemailer) açıyor. */
 const routes = {
   bus: () => require('../../src/api/bus'),
+  cashbook: () => require('../../src/api/cashbook'),
   cron: () => require('../../src/api/cron'),
   dashboard: () => require('../../src/api/dashboard'),
   deferments: () => require('../../src/api/deferments'),
